@@ -303,6 +303,7 @@
   .menuwhat{margin:0 2px 12px;font-size:14.5px;color:var(--soft);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;}
   .note{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;}
   .notebar .actions{margin-top:0;}
+  #new-cont{margin-top:10px;}
   #set-top{margin:12px 0 14px;}
   #set-top .lab{margin:0 0 8px;}
   .btn.busy{opacity:.55;pointer-events:none;}
@@ -385,6 +386,7 @@
   <textarea id="new-text" rows="4" placeholder="Write it exactly how you think it" aria-label="Note text"></textarea>
   <p class="interim" id="new-interim" hidden></p>
   <div class="stamp"><span id="new-stamp"></span><span id="new-why"></span></div>
+  <button class="btn" id="new-cont" hidden>Continue draft</button>
   <div class="chips" id="new-types"></div>
   <div class="row" style="margin-top:14px">
     <button class="btn ghost" id="new-discard">Discard</button>
@@ -428,6 +430,7 @@
   <div class="grab"></div>
   <p class="menuwhat" id="menu-what"></p>
   <div class="stack">
+    <button class="btn" id="menu-cont" hidden>Continue draft</button>
     <button class="btn" id="menu-open">Open</button>
     <button class="btn" id="note-pin">Pin</button>
     <button class="btn" id="note-arch">Archive</button>
@@ -620,7 +623,7 @@
     <div class="stack" id="links"></div>
   </details>
 
-  <p class="buildstamp" id="build">Build 19</p>
+  <p class="buildstamp" id="build">Build 20</p>
 </div>
 
 <script src="https://www.gstatic.com/firebasejs/12.11.0/firebase-app-compat.js"></script>
@@ -633,7 +636,7 @@ const APP={
   title:   'Notes',               // shown in the header
   key:     'notes-v1',            // local storage key, unique per app
   dbPath:  'notes/main',          // Firebase branch, unique per app
-  build:   'Build 19 · 29 Nov 2026',
+  build:   'Build 20 · 29 Nov 2026',
   links:[                         // shown in settings
     {label:'Stored data',       url:'https://console.firebase.google.com/project/shopping-eb9b3/database/shopping-eb9b3-default-rtdb/data/~2Fnotes~2Fmain'},
     {label:'Firebase console',  url:'https://console.firebase.google.com/project/shopping-eb9b3/overview'},
@@ -1096,10 +1099,25 @@ function growTA(ta){
 /* ---- new note ---- */
 const DRAFT_KEY=APP.key+'-draft';
 let cmpHand=null, draftT=null, voiceUsed=false, savedAt=0;
+/* A draft is a real note typed Draft, so it is in the list, it syncs, and it is not hidden away in a
+   storage slot nobody can see. Carrying on with one reopens the writing box on that note. */
+const DRAFT_TYPE='Draft';
+let cmpDraft='';
+const isDraft=n=>!!n&&!n.trashed&&typeName(n)===DRAFT_TYPE;
+const draftNotes=()=>data.notes.filter(isDraft).sort((a,b)=>b.updated-a.updated);
+function keepDraft(text){                       /* leaving the box with words in it */
+  const now=Date.now(), n=noteById(cmpDraft);
+  if(isDraft(n)){ n.text=text; n.updated=now; }
+  else{ const m=addNote(text,voiceUsed?'voice':'typed',addType(DRAFT_TYPE).id); cmpDraft=m.id; log('draft','kept "'+clip(text,60)+'"'); }
+  setDraft(''); save(); draw();
+}
 function setDraft(v){ draft=v; clearTimeout(draftT); try{ STORE.set(DRAFT_KEY,v); }catch(e){} }
-function openComposer(voice){
-  const ta=$('new-text');
-  cmpHand=null; voiceUsed=false; ta.value=draft||'';
+function openComposer(voice,id){
+  const ta=$('new-text'), d=noteById(id);
+  cmpHand=null; voiceUsed=false;
+  cmpDraft=isDraft(d)?d.id:'';
+  ta.value=cmpDraft?d.text:(draft||'');
+  if(cmpDraft) log('draft','carrying on with "'+clip(d.text,60)+'"');
   drawComposer(); show('sheet-new'); growTA(ta);
   if(voice) startVoice();
   else{ try{ ta.focus({preventScroll:true}); }catch(e){ ta.focus(); } ta.setSelectionRange(ta.value.length,ta.value.length); }
@@ -1118,6 +1136,9 @@ function drawComposer(){
     if(chip) log('stamp',st.textContent+' · '+why);
   }
   $('new-why').textContent=why;
+  const other=draftNotes().filter(n=>n.id!==cmpDraft);
+  $('new-cont').hidden=!(!v.trim()&&other.length);
+  if(!$('new-cont').hidden) $('new-cont').textContent=other.length>1?'Continue a draft ('+other.length+')':'Continue draft';
   $('new-types').innerHTML=pickHTML('new-type','auto','Let the rules decide',!hand,'auto')+
     liveTypes().map(t=>pickHTML('new-type',t.id,t.name,!!hand&&hand.id===t.id,'',t.color)).join('');
 }
@@ -1125,8 +1146,14 @@ function saveComposer(){
   const ta=$('new-text'), text=ta.value.trim();
   if(!text){ if(Date.now()-savedAt>1500) flash('Nothing to save yet.'); return; }
   savedAt=Date.now();
-  const n=addNote(text,voiceUsed?'voice':'typed',cmpHand), t=typeOf(n);
-  save(); setDraft(''); ta.value='';
+  let n=noteById(cmpDraft);
+  if(isDraft(n)){                               /* a finished draft stops being a draft and files itself */
+    n.text=text; n.updated=Date.now(); n.src=voiceUsed?'voice':n.src;
+    if(cmpHand!=null&&typeById(cmpHand)){ n.type=cmpHand; n.typeBy='hand'; n.rule=''; }
+    else fileByRule(n,classify(text));
+  }else n=addNote(text,voiceUsed?'voice':'typed',cmpHand);
+  const t=typeOf(n);
+  cmpDraft=''; save(); setDraft(''); ta.value='';
   const rn=liveRules().findIndex(r=>r.id===n.rule);
   log('note-add','"'+clip(text,60)+'" → '+typeName(n)+' · '+(n.typeBy==='rule'?'rule '+(rn+1)+' ('+ruleText(liveRules()[rn])+')':n.typeBy==='hand'?'picked by hand':'no rule matched')+' · '+n.src+' · '+text.length+' chars');
   ui.view='notes';                             // make sure the new note is on screen
@@ -1136,7 +1163,12 @@ function saveComposer(){
   closeSheets(); draw();
   flash(t?'Saved as '+t.name+'.':'Saved to Unsorted.');
 }
-onClose['sheet-new']=()=>{ stopVoice(false); if(draft.trim()) flash('Draft kept. Tap + to pick it up.'); };
+onClose['sheet-new']=()=>{
+  stopVoice(false);
+  const text=$('new-text').value.trim();
+  if(text){ keepDraft(text); flash('Kept as a draft. Tap it to carry on.'); }
+  cmpDraft='';
+};
 $('fab').addEventListener('click',()=>openComposer(false));
 $('fab-mic').addEventListener('click',()=>openComposer(true));
 $('new-text').addEventListener('input',()=>{
@@ -1144,7 +1176,14 @@ $('new-text').addEventListener('input',()=>{
   clearTimeout(draftT); draftT=setTimeout(()=>{ try{ STORE.set(DRAFT_KEY,draft); }catch(e){} },500);
 });
 $('new-save').addEventListener('click',saveComposer);
-$('new-discard').addEventListener('click',()=>{ setDraft(''); $('new-text').value=''; closeSheets(); });
+$('new-discard').addEventListener('click',()=>{
+  const n=noteById(cmpDraft), had=isDraft(n)?n:null;
+  if(had){ had.trashed=true; had.pinned=false; had.updated=Date.now(); }
+  cmpDraft=''; setDraft(''); $('new-text').value=''; closeSheets();
+  if(had){ save(); draw(); log('draft','discarded'); flash('Draft discarded.','Undo',()=>{ had.trashed=false; had.updated=Date.now(); save(); draw(); }); }
+});
+$('new-cont').addEventListener('click',()=>{ const d=draftNotes().filter(n=>n.id!==cmpDraft)[0]; if(d) openComposer(false,d.id); });
+$('menu-cont').addEventListener('click',()=>{ const id=cur; closeSheets(); setTimeout(()=>openComposer(false,id),60); });
 $('new-mic').addEventListener('click',()=>{ if(listening) stopVoice(false); else startVoice(); });
 
 /* ---- dictation: Chrome ends after each phrase, so it is restarted until you pause ---- */
@@ -1326,6 +1365,7 @@ function openMenu(id){
   log('note-menu','"'+clip(n.text,40)+'" · '+typeName(n));
   cur=id; curOpenText=n.text; $('note-text').value=n.text; disarm(); fillNote(true);
   $('menu-what').textContent=clip(n.text.replace(/\s+/g,' '),120);
+  $('menu-cont').hidden=!isDraft(n); $('menu-open').textContent=isDraft(n)?'Open as a note':'Open';
   show('sheet-menu');
 }
 $('menu-open').addEventListener('click',()=>{ const id=cur; closeSheets(); setTimeout(()=>openNote(id),60); });
@@ -1545,7 +1585,8 @@ document.addEventListener('click',e=>{
   const a=t.closest('[data-act]');
   if(a){ act(a.dataset.act,a.dataset.id||'',a); return; }
   const card=t.closest('.note');
-  if(card){ if(card.dataset.oid) openOrig(card.dataset.oid); else openNote(card.dataset.id); }
+  if(card){ const n=noteById(card.dataset.id);
+    if(card.dataset.oid) openOrig(card.dataset.oid); else if(isDraft(n)) openComposer(false,n.id); else openNote(card.dataset.id); }
 });
 document.addEventListener('input',e=>{
   if(e.target&&e.target.id==='try') tryNote();

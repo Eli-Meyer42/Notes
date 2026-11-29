@@ -119,3 +119,7 @@ Same shape as the Shopping app: sync status on top, then **Most used** (up to th
 A `split` item may carry `"partTypes": ["Journal", "", "Journal"]`, one per part (`""` = Unsorted); without it every part takes the first part's type.
 
 A `label` item adds a label by `name`; with `"remove": true` it deletes that label (and takes it off every note), and with `"rename": "New name"` it renames it, folding it into an existing label of that name if there is one. A `file` or `edit` item may carry `"unlabels": ["Old"]` to take labels off one note.
+
+## Drafts
+
+Leaving the writing box with words in it keeps them as a real note typed **Draft**, so a draft is in the list and syncs like anything else. Tapping that note (or **Continue draft**, in the box and in the press-and-hold menu) reopens the writing box on it. Saving re-files it by the rules and it stops being a draft; Discard trashes it, with an Undo.
