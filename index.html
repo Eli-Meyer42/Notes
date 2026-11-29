@@ -280,6 +280,9 @@
   .grp[open]>summary::after{transform:rotate(225deg);}
   .grp[open]{padding-bottom:16px;}
   .grp .lab:first-of-type{margin-top:14px;}
+  .grp>summary .val{margin-left:auto;margin-right:10px;font-weight:500;color:var(--soft);font-size:14.5px;
+    min-width:0;max-width:62%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  #note-edit{margin-top:12px;}
   #set-top{margin:12px 0 14px;}
   #set-top .lab{margin:0 0 8px;}
   .btn.busy{opacity:.55;pointer-events:none;}
@@ -380,16 +383,18 @@
   <div id="note-links"></div>
   <p class="hint" id="note-trashnote" hidden>This note is in the trash. Restore it to edit it.</p>
   <div id="note-edit">
-    <div class="lab">Type</div>
-    <div class="chips" id="note-types"></div>
-    <p class="why"><span id="note-why"></span><button class="linkish" id="note-rerun">Re-run rules</button></p>
-    <p class="why" id="note-orig" hidden><span id="note-orig-word"></span><button class="linkish" id="note-compare">Compare</button></p>
-    <div class="lab">Labels</div>
-    <div class="chips" id="note-labels"></div>
-    <div class="row" id="note-newlabel-row" style="margin-top:8px" hidden>
-      <input id="note-newlabel" placeholder="New label" maxlength="40" autocomplete="off">
-      <button class="btn" id="note-newlabel-add">Add</button>
-    </div>
+    <details class="grp" id="note-type-grp"><summary>Type<span class="val" id="note-type-val"></span></summary>
+      <div class="chips" id="note-types"></div>
+      <p class="why"><span id="note-why"></span><button class="linkish" id="note-rerun">Re-run rules</button></p>
+      <p class="why" id="note-orig" hidden><span id="note-orig-word"></span><button class="linkish" id="note-compare">Compare</button></p>
+    </details>
+    <details class="grp" id="note-label-grp"><summary>Labels<span class="val" id="note-label-val"></span></summary>
+      <div class="chips" id="note-labels"></div>
+      <div class="row" id="note-newlabel-row" style="margin-top:8px" hidden>
+        <input id="note-newlabel" placeholder="New label" maxlength="40" autocomplete="off">
+        <button class="btn" id="note-newlabel-add">Add</button>
+      </div>
+    </details>
   </div>
   <div class="actions">
     <button class="btn" id="note-pin">Pin</button>
@@ -585,7 +590,7 @@
     <div class="stack" id="links"></div>
   </details>
 
-  <p class="buildstamp" id="build">Build 15</p>
+  <p class="buildstamp" id="build">Build 16</p>
 </div>
 
 <script src="https://www.gstatic.com/firebasejs/12.11.0/firebase-app-compat.js"></script>
@@ -598,7 +603,7 @@ const APP={
   title:   'Notes',               // shown in the header
   key:     'notes-v1',            // local storage key, unique per app
   dbPath:  'notes/main',          // Firebase branch, unique per app
-  build:   'Build 15 · 29 Nov 2026',
+  build:   'Build 16 · 29 Nov 2026',
   links:[                         // shown in settings
     {label:'Stored data',       url:'https://console.firebase.google.com/project/shopping-eb9b3/database/shopping-eb9b3-default-rtdb/data/~2Fnotes~2Fmain'},
     {label:'Firebase console',  url:'https://console.firebase.google.com/project/shopping-eb9b3/overview'},
@@ -1169,6 +1174,7 @@ function openNote(id){
   log('note-open','"'+clip(n.text,40)+'" · '+typeName(n)+' · '+whyText(n)+' · '+n.text.length+' chars'+(n.pinned?' · pinned':'')+(n.archived?' · archived':'')+(n.trashed?' · in trash':''));
   cur=id; curOpenText=n.text; $('note-text').value=n.text;
   $('note-newlabel-row').hidden=true; $('note-newlabel').value='';
+  $('note-type-grp').open=false; $('note-label-grp').open=false;
   disarm(); show('sheet-note'); fillNote(true); $('sheet-note').scrollTop=0;
 }
 function whyText(n){
@@ -1195,6 +1201,7 @@ function fillNote(first){
   $('note-types').innerHTML=pickHTML('note-type','','Unsorted',eff==='','uns')+
     liveTypes().map(t=>pickHTML('note-type',t.id,t.name,eff===t.id,'',t.color)).join('');
   $('note-why').textContent=whyText(n);
+  $('note-type-val').textContent=typeName(n); { const ls=liveLabels().filter(l=>n.labels.includes(l.id)).map(l=>l.name); $('note-label-val').textContent=ls.length?ls.join(', '):'none'; }
   $('note-labels').innerHTML=liveLabels().map(l=>pickHTML('note-label',l.id,l.name,n.labels.includes(l.id),'lbl')).join('')+
     '<button class="chip add" data-act="note-label-new">New label</button>';
   $('note-edit').hidden=n.trashed; $('note-trashnote').hidden=!n.trashed;
@@ -1447,7 +1454,7 @@ function act(a,id,el){
     case 'tab': if(ui.view==='archive') ui.arch=id; else if(ui.view==='orig') ui.otab=id; else ui.tab=id; window.scrollTo(0,0); draw(); break;
     case 'label-clear': ui.label=''; draw(); break;
     case 'new-type': cmpHand=id==='auto'?null:id; drawComposer(); break;
-    case 'note-type': setNoteType(id); break;
+    case 'note-type': setNoteType(id); $('note-type-grp').open=false; break;        // picked: fold it away again, like a drop-down
     case 'note-label': toggleNoteLabel(id); break;
     case 'note-label-new': $('note-newlabel-row').hidden=false; $('note-newlabel').focus(); break;
     case 'sort': prefs.sort=prefs.sort==='new'?'old':prefs.sort==='old'?'edit':'new'; savePrefs(); log('setting','order: '+SORT_WORD[prefs.sort]); window.scrollTo(0,0); draw(); break;
@@ -1763,7 +1770,7 @@ function propCardHTML(g){
   else if(it.kind==='file'||it.kind==='trash') b=noteBox(it.note);
   else if(it.kind==='edit'){ const n=noteById(it.note); b='<div class="pnote">'+diffInline(n?n.text:'',String(it.text||''))+'</div>'; }
   else if(it.kind==='combine') b='<div class="pnote">'+esc(it.text||'')+'</div><details><summary>The '+propIds(it).length+' notes it comes from</summary>'+propIds(it).map(noteBox).join('')+'<p class="pfine">The first becomes the combined note. The others move to the trash.</p></details>';
-  else if(it.kind==='split') b=noteBox(it.note)+'<p class="pfine">becomes</p>'+(it.parts||[]).map(t=>'<div class="pnote">'+esc(t)+'</div>').join('');
+  else if(it.kind==='split') b=noteBox(it.note)+'<p class="pfine">becomes</p>'+(it.parts||[]).map((t,i)=>'<div class="pnote">'+esc(t)+'</div>'+(Array.isArray(it.partTypes)&&it.partTypes[i]!==undefined?'<p class="pfine">→ '+esc(it.partTypes[i]||'Unsorted')+'</p>':'')).join('');
   else if(it.kind==='rule') b='<div class="pnote">If a note '+esc(ruleText({cond:it.cond,words:it.words||[]}))+', file it as '+typeChip(it.type||'?')+(it.label?' and label it '+esc(it.label):'')+(it.pin?' and pin it':'')+'.<br>It goes '+(it.first?'first':'last')+' in the list.</div>';
   else if(it.kind==='type'||it.kind==='label') b='<div class="pnote">'+esc(it.name||'')+'</div>';
   const yes=many?'<button class="btn primary" data-act="grp-yes" data-id="'+esc(g.items.map(x=>x.id).join(' '))+'">Yes to '+g.items.length+'</button>':(blocked?'':'<button class="btn primary" data-act="prop-yes" data-id="'+esc(it.id)+'">Yes</button>');
@@ -1790,7 +1797,10 @@ function applyProp(it){
   else if(it.kind==='split'){
     const n=noteById(it.note), parts=(it.parts||[]).map(String).filter(t=>t.trim()); if(!parts.length) return;
     n.text=parts[0]; applyFiling(n,it,now);
-    parts.slice(1).forEach((t,i)=>{ const m={id:uid('n'),text:t,type:n.type,typeBy:n.typeBy,rule:n.rule,labels:n.labels.slice(),pinned:false,archived:n.archived,trashed:false,created:n.created+i+1,updated:now,src:n.src}; data.notes.push(m); });
+    parts.slice(1).forEach((t,i)=>{ const m={id:uid('n'),text:t,type:n.type,typeBy:n.typeBy,rule:n.rule,labels:n.labels.slice(),pinned:false,archived:n.archived,trashed:false,created:n.created+i+1,updated:now,src:n.src};
+      const pt=Array.isArray(it.partTypes)?it.partTypes[i+1]:undefined;                // a part can be filed differently from the first
+      if(pt===''){ m.type=''; m.typeBy='hand'; m.rule=''; m.labels=[]; } else if(pt){ m.type=addType(String(pt)).id; m.typeBy='hand'; m.rule=''; }
+      data.notes.push(m); });
   }
   else if(it.kind==='type'){ addType(String(it.name||'').trim()||'Type'); }
   else if(it.kind==='label'){ addLabel(String(it.name||'').trim()||'Label'); }

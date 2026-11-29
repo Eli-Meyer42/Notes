@@ -115,3 +115,5 @@ Settings → **AI** holds an Anthropic API key. It lives only in the local stora
 ## Settings layout
 
 Same shape as the Shopping app: sync status on top, then **Most used** (up to three buttons pressed at least twice, counted in `notes-v1-setuse` on the device, never the destructive ones), then folded groups that are all closed each time settings opens, then the build stamp. Slow buttons answer on themselves (`.busy`, then the result, then the label again). Anything that removes something offers Undo in the toast. Taps on a group are logged as `section: <name> (opening)`.
+
+A `split` item may carry `"partTypes": ["Journal", "", "Journal"]`, one per part (`""` = Unsorted); without it every part takes the first part's type.
