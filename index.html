@@ -585,7 +585,7 @@
     <div class="stack" id="links"></div>
   </details>
 
-  <p class="buildstamp" id="build">Build 14</p>
+  <p class="buildstamp" id="build">Build 15</p>
 </div>
 
 <script src="https://www.gstatic.com/firebasejs/12.11.0/firebase-app-compat.js"></script>
@@ -598,7 +598,7 @@ const APP={
   title:   'Notes',               // shown in the header
   key:     'notes-v1',            // local storage key, unique per app
   dbPath:  'notes/main',          // Firebase branch, unique per app
-  build:   'Build 14 · 27 Nov 2026',
+  build:   'Build 15 · 29 Nov 2026',
   links:[                         // shown in settings
     {label:'Stored data',       url:'https://console.firebase.google.com/project/shopping-eb9b3/database/shopping-eb9b3-default-rtdb/data/~2Fnotes~2Fmain'},
     {label:'Firebase console',  url:'https://console.firebase.google.com/project/shopping-eb9b3/overview'},
@@ -2488,8 +2488,9 @@ $('sheet-set').addEventListener('click',e=>{
   const b=e.target.closest('button.btn,a.btn'); if(!b||!b.id||b.closest('#set-top')||/^(gh-save|ai-save|pass-set|keep-go)$/.test(b.id)) return;
   setUse[b.id]=(setUse[b.id]||0)+1; try{ localStorage.setItem(USE_KEY,JSON.stringify(setUse)); }catch(_){}
 },true);
+let setTopMo=[];
 function drawSetTop(){
-  const box=$('set-top'); box.innerHTML='';
+  const box=$('set-top'); box.innerHTML=''; setTopMo.forEach(m=>m.disconnect()); setTopMo=[];
   const ids=Object.keys(setUse).filter(id=>setUse[id]>=2&&$(id)&&id!=='wipe'&&id!=='clr-log'&&id!=='ai-clear')
     .sort((a,b)=>setUse[b]-setUse[a]).slice(0,3);
   if(!ids.length) return;
@@ -2498,10 +2499,10 @@ function drawSetTop(){
     const o=$(id), b=document.createElement('button'); b.className='btn'; b.textContent=o.textContent;
     b.setAttribute('aria-label',o.textContent.trim()+' (most used)');
     b.addEventListener('click',()=>{ setUse[id]++; try{ localStorage.setItem(USE_KEY,JSON.stringify(setUse)); }catch(_){}
-      /* whatever the real button says while it works, this one says too */
-      const mo=new MutationObserver(()=>{ b.textContent=o.textContent; b.className=o.className; });
-      mo.observe(o,{childList:true,characterData:true,subtree:true,attributes:true}); setTimeout(()=>mo.disconnect(),6000);
       o.click(); });
+    /* whatever the real button says, this one says too: while it works, and when it goes back to its label */
+    const mo=new MutationObserver(()=>{ b.textContent=o.textContent; b.className=o.className; });
+    mo.observe(o,{childList:true,characterData:true,subtree:true,attributes:true}); setTopMo.push(mo);
     box.querySelector('.stack').appendChild(b);
   });
 }
