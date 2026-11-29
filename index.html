@@ -282,7 +282,26 @@
   .grp .lab:first-of-type{margin-top:14px;}
   .grp>summary .val{margin-left:auto;margin-right:10px;font-weight:500;color:var(--soft);font-size:14.5px;
     min-width:0;max-width:62%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
-  #note-edit{margin-top:12px;}
+  /* an open note: the whole screen is the note. Type, Labels and More are one thin line under it;
+     the one you tap opens above the line and the other two stay put */
+  #sheet-note{top:0;max-height:none;border-radius:0;display:flex;flex-direction:column;
+    padding:calc(10px + env(safe-area-inset-top)) 16px calc(10px + env(safe-area-inset-bottom));overflow:hidden;}
+  #sheet-note .notetop{display:flex;align-items:center;gap:10px;margin-bottom:8px;flex:none;}
+  #sheet-note .notetop .meta{flex:1;min-width:0;margin:0 2px;font-size:12.5px;line-height:1.3;}
+  #sheet-note .notetop .btn{flex:none;min-height:38px;padding:7px 18px;}
+  #sheet-note #note-text{flex:1 1 0;min-height:60px;height:auto!important;overflow-y:auto;font-size:16.5px;line-height:1.5;}
+  #sheet-note #note-links{flex:none;max-height:22vh;overflow-y:auto;}
+  .notebar{flex:none;display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;max-height:58%;overflow-y:auto;}
+  .notebar #note-edit{display:contents;} .notebar #note-edit[hidden]{display:none;}
+  .notebar .grp{flex:1 1 0;min-width:0;border:1px solid var(--line);border-radius:13px;padding:0 9px;background:var(--surface);}
+  .notebar .grp:last-of-type{border-bottom:1px solid var(--line);}
+  .notebar .grp>summary{min-height:42px;font-size:12.5px;font-weight:500;color:var(--soft);font-family:inherit;gap:5px;}
+  .notebar .grp>summary .val{margin:0 4px 0 0;max-width:none;flex:1;font-size:14.5px;font-weight:600;color:var(--ink);}
+  .notebar .grp>summary::after{width:6px;height:6px;margin-right:2px;transform:rotate(225deg);margin-top:4px;}
+  .notebar .grp[open]>summary::after{transform:rotate(45deg);margin-top:-3px;}
+  .notebar .grp[open]{flex-basis:100%;order:-1;padding-bottom:12px;}
+  .notebar #note-more-grp{flex:0 0 auto;} .notebar #note-more-grp[open]{flex-basis:100%;}
+  .notebar .actions{margin-top:0;}
   #set-top{margin:12px 0 14px;}
   #set-top .lab{margin:0 0 8px;}
   .btn.busy{opacity:.55;pointer-events:none;}
@@ -378,31 +397,36 @@
 
 <!-- open note -->
 <div class="sheet" id="sheet-note" role="dialog" aria-modal="true" aria-label="Note">
-  <div class="grab"></div>
+  <div class="notetop">
+    <p class="meta" id="note-meta"></p>
+    <button class="btn primary" id="note-done">Done</button>
+  </div>
   <textarea id="note-text" rows="4" aria-label="Note text"></textarea>
   <div id="note-links"></div>
   <p class="hint" id="note-trashnote" hidden>This note is in the trash. Restore it to edit it.</p>
-  <div id="note-edit">
-    <details class="grp" id="note-type-grp"><summary>Type<span class="val" id="note-type-val"></span></summary>
-      <div class="chips" id="note-types"></div>
-      <p class="why"><span id="note-why"></span><button class="linkish" id="note-rerun">Re-run rules</button></p>
-      <p class="why" id="note-orig" hidden><span id="note-orig-word"></span><button class="linkish" id="note-compare">Compare</button></p>
-    </details>
-    <details class="grp" id="note-label-grp"><summary>Labels<span class="val" id="note-label-val"></span></summary>
-      <div class="chips" id="note-labels"></div>
-      <div class="row" id="note-newlabel-row" style="margin-top:8px" hidden>
-        <input id="note-newlabel" placeholder="New label" maxlength="40" autocomplete="off">
-        <button class="btn" id="note-newlabel-add">Add</button>
+  <div class="notebar">
+    <div id="note-edit">
+      <details class="grp" id="note-type-grp"><summary>Type<span class="val" id="note-type-val"></span></summary>
+        <div class="chips" id="note-types"></div>
+        <p class="why"><span id="note-why"></span><button class="linkish" id="note-rerun">Re-run rules</button></p>
+        <p class="why" id="note-orig" hidden><span id="note-orig-word"></span><button class="linkish" id="note-compare">Compare</button></p>
+      </details>
+      <details class="grp" id="note-label-grp"><summary>Labels<span class="val" id="note-label-val"></span></summary>
+        <div class="chips" id="note-labels"></div>
+        <div class="row" id="note-newlabel-row" style="margin-top:8px" hidden>
+          <input id="note-newlabel" placeholder="New label" maxlength="40" autocomplete="off">
+          <button class="btn" id="note-newlabel-add">Add</button>
+        </div>
+      </details>
+    </div>
+    <details class="grp" id="note-more-grp"><summary>More</summary>
+      <div class="actions">
+        <button class="btn" id="note-pin">Pin</button>
+        <button class="btn" id="note-arch">Archive</button>
+        <button class="btn" id="note-del">Delete</button>
       </div>
     </details>
   </div>
-  <div class="actions">
-    <button class="btn" id="note-pin">Pin</button>
-    <button class="btn" id="note-arch">Archive</button>
-    <button class="btn" id="note-del">Delete</button>
-  </div>
-  <p class="meta" id="note-meta"></p>
-  <button class="btn primary wide" id="note-done">Done</button>
 </div>
 
 <!-- suggestions from Claude, approved one by one -->
@@ -590,7 +614,7 @@
     <div class="stack" id="links"></div>
   </details>
 
-  <p class="buildstamp" id="build">Build 16</p>
+  <p class="buildstamp" id="build">Build 17</p>
 </div>
 
 <script src="https://www.gstatic.com/firebasejs/12.11.0/firebase-app-compat.js"></script>
@@ -603,7 +627,7 @@ const APP={
   title:   'Notes',               // shown in the header
   key:     'notes-v1',            // local storage key, unique per app
   dbPath:  'notes/main',          // Firebase branch, unique per app
-  build:   'Build 16 · 29 Nov 2026',
+  build:   'Build 17 · 29 Nov 2026',
   links:[                         // shown in settings
     {label:'Stored data',       url:'https://console.firebase.google.com/project/shopping-eb9b3/database/shopping-eb9b3-default-rtdb/data/~2Fnotes~2Fmain'},
     {label:'Firebase console',  url:'https://console.firebase.google.com/project/shopping-eb9b3/overview'},
@@ -1174,7 +1198,7 @@ function openNote(id){
   log('note-open','"'+clip(n.text,40)+'" · '+typeName(n)+' · '+whyText(n)+' · '+n.text.length+' chars'+(n.pinned?' · pinned':'')+(n.archived?' · archived':'')+(n.trashed?' · in trash':''));
   cur=id; curOpenText=n.text; $('note-text').value=n.text;
   $('note-newlabel-row').hidden=true; $('note-newlabel').value='';
-  $('note-type-grp').open=false; $('note-label-grp').open=false;
+  $('note-type-grp').open=false; $('note-label-grp').open=false; $('note-more-grp').open=false;
   disarm(); show('sheet-note'); fillNote(true); $('sheet-note').scrollTop=0;
 }
 function whyText(n){
@@ -2519,6 +2543,7 @@ function drawSetTop(){
 function openSettings(){ drawLinks(); drawPrefs(); ghPaint(); aiPaint(); paintPass(); wipeDisarm(); drawSetTop();
   document.querySelectorAll('#sheet-set details.grp').forEach(d=>{ d.open=false; }); show('sheet-set'); $('sheet-set').scrollTop=0; }
 $('gear').addEventListener('click',openSettings);
+document.querySelectorAll('.notebar details.grp').forEach(d=>d.addEventListener('toggle',()=>{ if(d.open) document.querySelectorAll('.notebar details.grp').forEach(o=>{ if(o!==d) o.open=false; }); }));
 /* a slow button answers on itself: grey while it works, then what happened, then its own label again */
 async function onButton(id,working,job){
   const b=$(id); if(b.classList.contains('busy')) return; const label=b.textContent;
