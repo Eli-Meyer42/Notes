@@ -56,6 +56,9 @@
   .tab.on{color:var(--ink);font-weight:600;background:var(--bg);border-color:var(--line);border-top-color:var(--tc);}
   .tab.plain.on{border-top-color:var(--ink);}
   .tab.uns.on{border-top-style:dashed;border-top-color:var(--soft);}
+  .tab.ask .dot{background:#C98A14;}
+  .tab.ask.on{border-top-color:#C98A14;}
+  .note.ask .ncard{border-left:3px solid #C98A14;}
 
   /* ---- notes ---- */
   .sec{font-size:13.5px;font-weight:600;color:var(--soft);margin:18px 3px 0;}
@@ -432,6 +435,7 @@
   <div class="stack">
     <button class="btn" id="menu-cont" hidden>Continue draft</button>
     <button class="btn" id="menu-open">Open</button>
+    <button class="btn" id="menu-ask">Needs a decision</button>
     <button class="btn" id="note-pin">Pin</button>
     <button class="btn" id="note-arch">Archive</button>
     <button class="btn" id="note-del">Delete</button>
@@ -623,7 +627,7 @@
     <div class="stack" id="links"></div>
   </details>
 
-  <p class="buildstamp" id="build">Build 20</p>
+  <p class="buildstamp" id="build">Build 21</p>
 </div>
 
 <script src="https://www.gstatic.com/firebasejs/12.11.0/firebase-app-compat.js"></script>
@@ -636,7 +640,7 @@ const APP={
   title:   'Notes',               // shown in the header
   key:     'notes-v1',            // local storage key, unique per app
   dbPath:  'notes/main',          // Firebase branch, unique per app
-  build:   'Build 20 · 29 Nov 2026',
+  build:   'Build 21 · 29 Nov 2026',
   links:[                         // shown in settings
     {label:'Stored data',       url:'https://console.firebase.google.com/project/shopping-eb9b3/database/shopping-eb9b3-default-rtdb/data/~2Fnotes~2Fmain'},
     {label:'Firebase console',  url:'https://console.firebase.google.com/project/shopping-eb9b3/overview'},
@@ -786,7 +790,7 @@ const unsortedPool=()=>data.notes.filter(n=>!n.trashed&&!typeOf(n)&&n.typeBy!=='
 function addNote(text,src,handType){
   const now=Date.now();
   const n={id:uid('n'),text:text,type:'',typeBy:'',rule:'',labels:[],pinned:false,archived:false,trashed:false,
-           created:now,updated:now,src:src==='voice'?'voice':'typed'};
+           ask:false,askWhy:'',created:now,updated:now,src:src==='voice'?'voice':'typed'};
   if(handType!=null&&typeById(handType)){ n.type=handType; n.typeBy='hand'; }
   else fileByRule(n,classify(text));
   data.notes.push(n);
@@ -834,7 +838,7 @@ function fmtDate(t){
 }
 
 function draw(){
-  if(ui.tab!=='all'&&ui.tab!=='unsorted'&&!typeById(ui.tab)) ui.tab='all';
+  if(ui.tab!=='all'&&ui.tab!=='unsorted'&&ui.tab!=='decide'&&!typeById(ui.tab)) ui.tab='all';
   if(ui.label&&!labelById(ui.label)) ui.label='';
   document.body.dataset.view=ui.view;
   drawChrome(); drawTabs();
@@ -878,8 +882,10 @@ function drawTabs(){
       tabHTML('trash','Trash',data.notes.filter(n=>n.trashed).length,ui.arch==='trash','plain');
   }else{
     const act=data.notes.filter(n=>!n.archived&&!n.trashed&&(!ui.label||n.labels.includes(ui.label)));
+    const dec=act.filter(n=>n.ask).length;
     h=tabHTML('all','All',act.length,ui.tab==='all','plain')+
-      tabHTML('unsorted','Unsorted',act.filter(n=>!typeOf(n)).length,ui.tab==='unsorted','uns');
+      tabHTML('unsorted','Unsorted',act.filter(n=>!typeOf(n)).length,ui.tab==='unsorted','uns')+
+      (dec||ui.tab==='decide'?tabHTML('decide','To decide',dec,ui.tab==='decide','ask'):'');
     liveTypes().forEach(t=>{ h+=tabHTML(t.id,t.name,act.filter(n=>n.type===t.id).length,ui.tab===t.id,'',t.color); });
   }
   box.innerHTML=h; box.scrollLeft=keep;
@@ -902,7 +908,7 @@ function bodyHTML(n){
 function cardHTML(n){
   const t=typeOf(n);
   const tags=n.labels.map(labelById).filter(Boolean).map(l=>'<span class="tag">'+esc(l.name)+'</span>').join('');
-  return '<article class="note'+(t?'':' unsorted')+(n.pinned?' pinned':'')+'" data-id="'+esc(n.id)+'" tabindex="0"'+(t?' style="--tc:'+t.color+'"':'')+'>'+
+  return '<article class="note'+(t?'':' unsorted')+(n.ask?' ask':'')+(n.pinned?' pinned':'')+'" data-id="'+esc(n.id)+'" tabindex="0"'+(t?' style="--tc:'+t.color+'"':'')+'>'+
     '<div class="ntab'+(t?' tint':'')+'">'+esc(t?t.name:'Unsorted')+'</div>'+
     '<div class="ncard">'+(n.pinned?PIN_SVG:'')+bodyHTML(n)+(tags?'<div class="nlabels">'+tags+'</div>':'')+'<div class="ndate">'+dayText(n.created)+(prefs.sort==='edit'&&n.updated>n.created+60000?' · edited '+dayText(n.updated):'')+'</div></div></article>';
 }
@@ -937,7 +943,7 @@ function matchesQuery(n,terms){
   const hay=lc(n.text+'\n'+(t?t.name:'unsorted')+'\n'+n.labels.map(labelById).filter(Boolean).map(l=>l.name).join('\n'));
   return terms.every(q=>hay.includes(q));
 }
-const inTab=n=>ui.tab==='all'||(ui.tab==='unsorted'?!typeOf(n):(n.type===ui.tab&&!!typeOf(n)));
+const inTab=n=>ui.tab==='all'||(ui.tab==='decide'?!!n.ask:ui.tab==='unsorted'?!typeOf(n):(n.type===ui.tab&&!!typeOf(n)));
 const inLabel=n=>!ui.label||n.labels.includes(ui.label);
 const secHTML=s=>'<h2 class="sec">'+s+'</h2>';
 
@@ -968,6 +974,7 @@ function emptyNotesHTML(terms){
   if(terms.length) return '<div class="empty"><b>Nothing matches “'+esc(ui.q.trim())+'”</b>Search looks at note text, types and labels.</div>';
   if(ui.label) return '<div class="empty"><b>No notes with this label here</b>Add the label from any open note.</div>';
   if(ui.tab==='unsorted') return '<div class="empty"><b>Nothing is Unsorted</b>Every note matched a rule or was filed by hand.</div>';
+  if(ui.tab==='decide') return '<div class="empty"><b>Nothing waiting on you</b>Notes you mark, and later the ones AI isn’t sure about, wait here.</div>';
   if(ui.tab!=='all'){
     const t=typeById(ui.tab), w=starterWords(ui.tab);
     return '<div class="empty"><b>No '+esc(t.name)+' notes yet</b>'+(w.length?'Start a note with '+esc(quoteList(w))+' and it lands here.':'Pick this type on any note, or add a rule for it.')+'</div>';
@@ -1184,6 +1191,14 @@ $('new-discard').addEventListener('click',()=>{
 });
 $('new-cont').addEventListener('click',()=>{ const d=draftNotes().filter(n=>n.id!==cmpDraft)[0]; if(d) openComposer(false,d.id); });
 $('menu-cont').addEventListener('click',()=>{ const id=cur; closeSheets(); setTimeout(()=>openComposer(false,id),60); });
+$('menu-ask').addEventListener('click',()=>{
+  const n=noteById(cur); if(!n) return;
+  const was=n.ask, why=n.askWhy;
+  n.ask=!was; if(!n.ask) n.askWhy=''; n.updated=Date.now();
+  log('note-ask',n.ask?'marked "'+clip(n.text,40)+'" as needing a decision':'decided "'+clip(n.text,40)+'"');
+  save(); closeSheets(); draw();
+  flash(n.ask?'Waiting for you under To decide.':'Taken off the To decide pile.','Undo',()=>{ n.ask=was; n.askWhy=why; n.updated=Date.now(); save(); draw(); });
+});
 $('new-mic').addEventListener('click',()=>{ if(listening) stopVoice(false); else startVoice(); });
 
 /* ---- dictation: Chrome ends after each phrase, so it is restarted until you pause ---- */
@@ -1299,11 +1314,12 @@ function flagNote(id,patch,msg){
   Object.assign(n,patch,{updated:Date.now()}); save(); log('note-move',msg);
   flash(msg,'Undo',()=>{ const m=noteById(id); if(!m) return; Object.assign(m,before,{updated:Date.now()}); save(); draw(); });
 }
+function clearAsk(n){ if(n&&n.ask){ n.ask=false; n.askWhy=''; } }
 function setNoteType(id){
   const n=noteById(cur); if(!n||n.trashed) return;
   commitNoteText();
   if((typeOf(n)?n.type:'')===id) return;
-  n.type=id; n.typeBy='hand'; n.rule=''; n.updated=Date.now();
+  n.type=id; n.typeBy='hand'; n.rule=''; clearAsk(n); n.updated=Date.now();   /* filing it by hand is the decision */
   save(); fillNote(false); log('note-type','by hand: '+(id&&typeById(id)?typeById(id).name:'Unsorted'));
 }
 function toggleNoteLabel(id){
@@ -1366,6 +1382,7 @@ function openMenu(id){
   cur=id; curOpenText=n.text; $('note-text').value=n.text; disarm(); fillNote(true);
   $('menu-what').textContent=clip(n.text.replace(/\s+/g,' '),120);
   $('menu-cont').hidden=!isDraft(n); $('menu-open').textContent=isDraft(n)?'Open as a note':'Open';
+  $('menu-ask').textContent=n.ask?'Decided':'Needs a decision';
   show('sheet-menu');
 }
 $('menu-open').addEventListener('click',()=>{ const id=cur; closeSheets(); setTimeout(()=>openNote(id),60); });
@@ -1770,7 +1787,7 @@ function shareDoc(){
     types:liveTypes().map(t=>t.name),labels:liveLabels().map(l=>l.name),
     rules:rs.map((r,i)=>({n:i+1,on:r.on,cond:r.cond,words:r.words,type:(typeById(r.type)||{name:'?'}).name,label:(labelById(r.label)||{name:''}).name,pin:r.pin})),
     notes:data.notes.map(n=>({id:n.id,text:n.text,type:typeName(n),typeBy:n.typeBy||'none',rule:n.typeBy==='rule'?rs.findIndex(r=>r.id===n.rule)+1:0,labels:names(n.labels),
-      pinned:n.pinned,archived:n.archived,trashed:n.trashed,created:n.created,updated:n.updated,src:n.src,
+      pinned:n.pinned,archived:n.archived,trashed:n.trashed,needsDecision:!!n.ask,why:n.askWhy||'',created:n.created,updated:n.updated,src:n.src,
       original:origById(n.id)?(origById(n.id).text===n.text?'same':'changed'):'none'})),
     missingText:Object.keys(lostMap).map(id=>({original:id,accepted:!!(origById(id)||{}).ok,lines:lostMap[id]})),
     decided:data.decided};
@@ -1873,7 +1890,8 @@ function propCardHTML(g){
   return '<div class="prop"><h4>'+propAction(it,g.items.length)+'</h4>'+(it.why&&!many?'<p class="pwhy">'+esc(it.why)+'</p>':'')+b+(warn?'<p class="pwarn">'+esc(warn)+'</p>':'')+'<div class="pbtn">'+yes+no+'</div></div>';
 }
 function applyFiling(n,it,now){
-  if(it.type){ n.type=addType(String(it.type)).id; n.typeBy='hand'; n.rule=''; }
+  if(it.type){ n.type=addType(String(it.type)).id; n.typeBy='hand'; n.rule=''; clearAsk(n); }
+  if(it.ask===true){ n.ask=true; if(it.why) n.askWhy=String(it.why).slice(0,200); } else if(it.ask===false) clearAsk(n);
   if(Array.isArray(it.labels)) it.labels.forEach(name=>{ const id=addLabel(String(name)).id; if(!n.labels.includes(id)) n.labels.push(id); });
   if(Array.isArray(it.unlabels)) it.unlabels.forEach(name=>{ const l=liveLabels().find(x=>lc(x.name)===lc(String(name))); if(l) n.labels=n.labels.filter(x=>x!==l.id); });
   if(it.archived===true){ n.archived=true; n.pinned=false; } else if(it.archived===false) n.archived=false;
@@ -2117,7 +2135,7 @@ const devLabel=()=>{
 };
 const typeName=n=>{ const t=typeOf(n); return t?t.name:'Unsorted'; };
 function where(){
-  const tab=ui.tab==='all'?'All':ui.tab==='unsorted'?'Unsorted':(typeById(ui.tab)||{name:'?'}).name;
+  const tab=ui.tab==='all'?'All':ui.tab==='unsorted'?'Unsorted':ui.tab==='decide'?'To decide':(typeById(ui.tab)||{name:'?'}).name;
   const l=ui.label?labelById(ui.label):null;
   return '  ['+ui.view+(ui.view==='notes'?'/'+tab:ui.view==='archive'?'/'+ui.arch:ui.view==='orig'?'/'+ui.otab:'')+(l?' · label '+l.name:'')+(ui.q?' · searching':'')+(openId?' > '+openId.replace('sheet-',''):'')+']';
 }
@@ -2355,6 +2373,7 @@ function normalize(d){
     notes:arr(d.notes).filter(n=>n&&n.id).map(n=>({id:String(n.id),text:n.text==null?'':String(n.text),
       type:n.type?String(n.type):'',typeBy:(n.typeBy==='rule'||n.typeBy==='hand')?n.typeBy:'',rule:n.rule?String(n.rule):'',
       labels:arr(n.labels).map(String),pinned:!!n.pinned,archived:!!n.archived,trashed:!!n.trashed,
+      ask:!!n.ask,askWhy:n.askWhy==null?'':String(n.askWhy).slice(0,200),
       created:+n.created||0,updated:+n.updated||0,src:n.src==='voice'?'voice':'typed'})),
     types:arr(d.types).filter(t=>t&&t.id).map(t=>({id:String(t.id),name:String(t.name||'Type'),
       color:HEX.test(t.color)?t.color:COLORS[5],pos:+t.pos||0,del:!!t.del,u:+t.u||0})),

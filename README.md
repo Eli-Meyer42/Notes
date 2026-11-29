@@ -123,3 +123,7 @@ A `label` item adds a label by `name`; with `"remove": true` it deletes that lab
 ## Drafts
 
 Leaving the writing box with words in it keeps them as a real note typed **Draft**, so a draft is in the list and syncs like anything else. Tapping that note (or **Continue draft**, in the box and in the press-and-hold menu) reopens the writing box on it. Saving re-files it by the rules and it stops being a draft; Discard trashes it, with an Undo.
+
+## To decide
+
+A note can carry `ask` (and `askWhy`). Those notes get a **To decide** tab beside Unsorted, and an amber edge on the card. Mark or unmark one from the press-and-hold menu; filing it by hand, from the note screen or from a suggestion, counts as deciding and clears the flag. A `file` suggestion may set `"ask": true` with a `why`, or `"ask": false`. Later this is where AI puts anything it is not sure about.
