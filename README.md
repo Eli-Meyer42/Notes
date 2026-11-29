@@ -117,3 +117,5 @@ Settings → **AI** holds an Anthropic API key. It lives only in the local stora
 Same shape as the Shopping app: sync status on top, then **Most used** (up to three buttons pressed at least twice, counted in `notes-v1-setuse` on the device, never the destructive ones), then folded groups that are all closed each time settings opens, then the build stamp. Slow buttons answer on themselves (`.busy`, then the result, then the label again). Anything that removes something offers Undo in the toast. Taps on a group are logged as `section: <name> (opening)`.
 
 A `split` item may carry `"partTypes": ["Journal", "", "Journal"]`, one per part (`""` = Unsorted); without it every part takes the first part's type.
+
+A `label` item adds a label by `name`; with `"remove": true` it deletes that label (and takes it off every note), and with `"rename": "New name"` it renames it, folding it into an existing label of that name if there is one. A `file` or `edit` item may carry `"unlabels": ["Old"]` to take labels off one note.

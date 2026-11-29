@@ -620,7 +620,7 @@
     <div class="stack" id="links"></div>
   </details>
 
-  <p class="buildstamp" id="build">Build 18</p>
+  <p class="buildstamp" id="build">Build 19</p>
 </div>
 
 <script src="https://www.gstatic.com/firebasejs/12.11.0/firebase-app-compat.js"></script>
@@ -633,7 +633,7 @@ const APP={
   title:   'Notes',               // shown in the header
   key:     'notes-v1',            // local storage key, unique per app
   dbPath:  'notes/main',          // Firebase branch, unique per app
-  build:   'Build 18 · 29 Nov 2026',
+  build:   'Build 19 · 29 Nov 2026',
   links:[                         // shown in settings
     {label:'Stored data',       url:'https://console.firebase.google.com/project/shopping-eb9b3/database/shopping-eb9b3-default-rtdb/data/~2Fnotes~2Fmain'},
     {label:'Firebase console',  url:'https://console.firebase.google.com/project/shopping-eb9b3/overview'},
@@ -1792,7 +1792,7 @@ function propAction(it,count){
   if(it.kind==='split') return 'Split into '+(it.parts||[]).length+' notes'+tail([file]);
   if(it.kind==='rule') return 'Add a rule';
   if(it.kind==='type') return 'Add a type';
-  if(it.kind==='label') return 'Add a label';
+  if(it.kind==='label') return it.remove?'Delete the label “'+(it.name||'')+'”':it.rename?'Rename a label':'Add a label';
   return 'Suggestion';
 }
 /* One box showing a rewrite: what goes is struck through, what is new is underlined. */
@@ -1826,7 +1826,7 @@ function propCardHTML(g){
   else if(it.kind==='combine') b='<div class="pnote">'+esc(it.text||'')+'</div><details><summary>The '+propIds(it).length+' notes it comes from</summary>'+propIds(it).map(noteBox).join('')+'<p class="pfine">The first becomes the combined note. The others move to the trash.</p></details>';
   else if(it.kind==='split') b=noteBox(it.note)+'<p class="pfine">becomes</p>'+(it.parts||[]).map((t,i)=>'<div class="pnote">'+esc(t)+'</div>'+(Array.isArray(it.partTypes)&&it.partTypes[i]!==undefined?'<p class="pfine">→ '+esc(it.partTypes[i]||'Unsorted')+'</p>':'')).join('');
   else if(it.kind==='rule') b='<div class="pnote">If a note '+esc(ruleText({cond:it.cond,words:it.words||[]}))+', file it as '+typeChip(it.type||'?')+(it.label?' and label it '+esc(it.label):'')+(it.pin?' and pin it':'')+'.<br>It goes '+(it.first?'first':'last')+' in the list.</div>';
-  else if(it.kind==='type'||it.kind==='label') b='<div class="pnote">'+esc(it.name||'')+'</div>';
+  else if(it.kind==='type'||it.kind==='label') b='<div class="pnote">'+esc(it.name||'')+(it.rename?' → '+esc(it.rename):'')+'</div>';
   const yes=many?'<button class="btn primary" data-act="grp-yes" data-id="'+esc(g.items.map(x=>x.id).join(' '))+'">Yes to '+g.items.length+'</button>':(blocked?'':'<button class="btn primary" data-act="prop-yes" data-id="'+esc(it.id)+'">Yes</button>');
   const no=many?'<button class="btn" data-act="grp-no" data-id="'+esc(g.items.map(x=>x.id).join(' '))+'">No to all</button>':'<button class="btn" data-act="prop-no" data-id="'+esc(it.id)+'">'+(blocked?'Dismiss':'No')+'</button>';
   return '<div class="prop"><h4>'+propAction(it,g.items.length)+'</h4>'+(it.why&&!many?'<p class="pwhy">'+esc(it.why)+'</p>':'')+b+(warn?'<p class="pwarn">'+esc(warn)+'</p>':'')+'<div class="pbtn">'+yes+no+'</div></div>';
@@ -1834,6 +1834,7 @@ function propCardHTML(g){
 function applyFiling(n,it,now){
   if(it.type){ n.type=addType(String(it.type)).id; n.typeBy='hand'; n.rule=''; }
   if(Array.isArray(it.labels)) it.labels.forEach(name=>{ const id=addLabel(String(name)).id; if(!n.labels.includes(id)) n.labels.push(id); });
+  if(Array.isArray(it.unlabels)) it.unlabels.forEach(name=>{ const l=liveLabels().find(x=>lc(x.name)===lc(String(name))); if(l) n.labels=n.labels.filter(x=>x!==l.id); });
   if(it.archived===true){ n.archived=true; n.pinned=false; } else if(it.archived===false) n.archived=false;
   if(it.pinned===true&&!n.archived) n.pinned=true; else if(it.pinned===false) n.pinned=false;
   n.updated=now;
@@ -1857,7 +1858,16 @@ function applyProp(it){
       data.notes.push(m); });
   }
   else if(it.kind==='type'){ addType(String(it.name||'').trim()||'Type'); }
-  else if(it.kind==='label'){ addLabel(String(it.name||'').trim()||'Label'); }
+  else if(it.kind==='label'){
+    const want=String(it.name||'').trim(), have=liveLabels().find(l=>lc(l.name)===lc(want));
+    if(it.remove){ if(have) deleteLabel(have.id); }
+    else if(it.rename){ const to=String(it.rename).trim().slice(0,40), clash=liveLabels().find(l=>lc(l.name)===lc(to));
+      if(have&&to&&!clash){ have.name=to; have.u=now; log('label-edit',to); }
+      else if(have&&clash&&clash.id!==have.id){                                  // the new name is taken: fold one into the other
+        data.notes.forEach(n=>{ if(n.labels.includes(have.id)){ n.labels=n.labels.filter(x=>x!==have.id); if(!n.labels.includes(clash.id)) n.labels.push(clash.id); n.updated=now; } });
+        deleteLabel(have.id); } }
+    else addLabel(want||'Label');
+  }
   else if(it.kind==='rule'){
     const cond=Object.prototype.hasOwnProperty.call(CONDS,it.cond)?it.cond:'starts', rs=liveRules();
     const r={id:uid('r'),cond:cond,words:(cond==='link'||cond==='checklist')?[]:parseWords((it.words||[]).join(',')),type:addType(String(it.type||'Type')).id,
