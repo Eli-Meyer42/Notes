@@ -120,3 +120,14 @@ whole App notes note rides along with it.
   sheet. (`checks/extras.js`)
 - **Back to the top**, bottom left, once the list is well scrolled. With 102 notes the way
   back was a long flick.
+
+### 30 Nov — reviewing changes in a batch
+- A **Changed** tab, beside To decide, holding every note a rule changed that he has not yet
+  kept or put back. He asked for "a group to look over to get the vibe"; this is that group,
+  made out of his own notes rather than samples.
+- The rule editor now says, beside each change, what he actually does with it: "you usually
+  undo this", "you usually keep this", or the counts while they are close. That is the whole
+  of the learning loop — it reports, he decides, nothing moves on its own.
+- `checks/stress.js` (12 checks): two devices editing one note, a delete racing an edit, a
+  suggestion for a note that has since changed, restoring the same backup twice, and a type
+  deleted on one device while the other is using it. All clean.

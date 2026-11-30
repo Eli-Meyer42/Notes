@@ -59,6 +59,20 @@ const {chromium,startServer,newDevice,makeCloud,T,H}=require('./harness');
   T.eq(await H.toast(page),'Back to what you wrote.','with a plain message');
   await H.close(page);
 
+  T.section('A tab for everything that was changed');
+  await H.addNote(page,'game notes: a third thing\nand a fourth');
+  await H.addNote(page,'just an ordinary note with no rule behind it');
+  const tabs=()=>page.evaluate(()=>Array.from(document.querySelectorAll('#tabs .tab')).map(t=>t.textContent.replace(/\s+/g,' ').trim()));
+  T.ok((await tabs()).some(t=>/^Changed/.test(t)),'a Changed tab appears: '+(await tabs()).filter(t=>/Changed/.test(t)));
+  await page.click('#tabs .tab:has-text("Changed")'); await H.sleep(300);
+  const inTab=await page.evaluate(()=>Array.from(document.querySelectorAll('#main .note')).map(c=>noteById(c.dataset.id)).map(n=>!!n.was));
+  T.ok(inTab.length&&inTab.every(Boolean),'it holds only the notes a rule changed ('+inTab.length+')');
+  await page.click('#main .note .ncard'); await page.waitForSelector('#sheet-note.on'); await H.sleep(250);
+  await page.click('#note-chg-grp>summary'); await page.click('#note-chg-keep'); await H.sleep(400);
+  await H.close(page); await H.sleep(300);
+  T.ok(await page.evaluate(()=>data.notes.filter(n=>n.was).length)<inTab.length,'settling one takes it off the tab');
+  await page.click('#tabs .tab:has-text("All")'); await H.sleep(250);
+
   T.section('It is remembered, and it travels');
   T.ok(await page.evaluate(()=>{ const t=JSON.parse(localStorage.getItem('notes-v1-rwuse')||'{}'); return (t['ticks.undone']||0)>0&&(t['strip.undone']||0)>0; }),'how often each change is kept or undone is counted on the device');
   T.ok(await page.evaluate(()=>!JSON.stringify(snap()).includes('rwuse')),'that tally stays on the device');

@@ -146,7 +146,10 @@ When a rule changes a note, the note keeps `was` (exactly what was written) and 
 changes are kept). The card says *changed*, and the open note gains a **Changed** line: it
 shows what was written, lists each change with a Kept/Undone button, and offers **Keep it**
 or **Back to what I wrote**. Settling either way clears `was`, so the note stops asking.
-How often each change is kept or undone is counted in `notes-v1-rwuse`, on the device only.
+How often each change is kept or undone is counted in `notes-v1-rwuse`, on the device only,
+and the rule editor shows it beside each option ("you usually undo this"). A **Changed** tab
+appears beside To decide while any note is still waiting to be settled, so a batch can be
+reviewed in one go.
 
 ## Small things
 

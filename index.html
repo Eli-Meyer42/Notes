@@ -75,6 +75,8 @@
   .tab.plain.on{border-top-color:var(--ink);}
   .tab.uns.on{border-top-style:dashed;border-top-color:var(--soft);}
   .tab.ask .dot{background:var(--ask);}
+  .tab.rw .dot{background:var(--accent);}
+  .tab.rw.on{border-top-color:var(--accent);}
   .tab.ask.on{border-top-color:var(--ask);}
   .note.ask .ncard{border-left:3px solid var(--ask);}
   .rwdot{color:var(--accent);font-weight:600;}
@@ -229,6 +231,7 @@
   .prop .pbtn .btn{flex:1;padding:10px 8px;font-size:15px;}
   .check{margin:14px 2px 0;padding:10px 12px;border-radius:12px;font-size:14.5px;font-weight:500;border:1px solid var(--line);}
   .check.good{background:var(--good-bg);border-color:var(--good-line);color:var(--ins-ink);}
+  .tally{display:block;font-style:normal;font-size:12.5px;color:var(--faint);margin-top:3px;}
   .check.bad{background:var(--bad-bg);border-color:var(--bad-line);color:var(--del-ink);}
   .note.orig .ncard{background:var(--tile);}
   .swatches{display:flex;flex-wrap:wrap;gap:10px;}
@@ -682,7 +685,7 @@
     <div class="stack" id="links"></div>
   </details>
 
-  <p class="buildstamp" id="build">Build 30</p>
+  <p class="buildstamp" id="build">Build 31</p>
 </div>
 
 <script src="https://www.gstatic.com/firebasejs/12.11.0/firebase-app-compat.js"></script>
@@ -695,7 +698,7 @@ const APP={
   title:   'Notes',               // shown in the header
   key:     'notes-v1',            // local storage key, unique per app
   dbPath:  'notes/main',          // Firebase branch, unique per app
-  build:   'Build 30 · 30 Nov 2026',
+  build:   'Build 31 · 30 Nov 2026',
   links:[                         // shown in settings
     {label:'Stored data',       url:'https://console.firebase.google.com/project/shopping-eb9b3/database/shopping-eb9b3-default-rtdb/data/~2Fnotes~2Fmain'},
     {label:'Firebase console',  url:'https://console.firebase.google.com/project/shopping-eb9b3/overview'},
@@ -974,7 +977,7 @@ function fmtDate(t){
 }
 
 function draw(){
-  if(ui.tab!=='all'&&ui.tab!=='unsorted'&&ui.tab!=='decide'&&!typeById(ui.tab)) ui.tab='all';
+  if(!['all','unsorted','decide','changed'].includes(ui.tab)&&!typeById(ui.tab)) ui.tab='all';
   if(ui.label&&!labelById(ui.label)) ui.label='';
   document.body.dataset.view=ui.view;
   drawChrome(); drawTabs();
@@ -1018,10 +1021,11 @@ function drawTabs(){
       tabHTML('trash','Trash',data.notes.filter(n=>n.trashed).length,ui.arch==='trash','plain');
   }else{
     const act=data.notes.filter(n=>!n.archived&&!n.trashed&&(!ui.label||n.labels.includes(ui.label)));
-    const dec=act.filter(n=>n.ask).length;
+    const dec=act.filter(n=>n.ask).length, chgd=act.filter(n=>n.was).length;
     h=tabHTML('all','All',act.length,ui.tab==='all','plain')+
       tabHTML('unsorted','Unsorted',act.filter(n=>!typeOf(n)).length,ui.tab==='unsorted','uns')+
-      (dec||ui.tab==='decide'?tabHTML('decide','To decide',dec,ui.tab==='decide','ask'):'');
+      (dec||ui.tab==='decide'?tabHTML('decide','To decide',dec,ui.tab==='decide','ask'):'')+
+      (chgd||ui.tab==='changed'?tabHTML('changed','Changed',chgd,ui.tab==='changed','rw'):'');
     liveTypes().forEach(t=>{ h+=tabHTML(t.id,t.name,act.filter(n=>n.type===t.id).length,ui.tab===t.id,'',t.color); });
   }
   box.innerHTML=h; box.scrollLeft=keep;
@@ -1079,7 +1083,7 @@ function matchesQuery(n,terms){
   const hay=lc(n.text+'\n'+(t?t.name:'unsorted')+'\n'+n.labels.map(labelById).filter(Boolean).map(l=>l.name).join('\n'));
   return terms.every(q=>hay.includes(q));
 }
-const inTab=n=>ui.tab==='all'||(ui.tab==='decide'?!!n.ask:ui.tab==='unsorted'?!typeOf(n):(n.type===ui.tab&&!!typeOf(n)));
+const inTab=n=>ui.tab==='all'||(ui.tab==='decide'?!!n.ask:ui.tab==='changed'?!!n.was:ui.tab==='unsorted'?!typeOf(n):(n.type===ui.tab&&!!typeOf(n)));
 const inLabel=n=>!ui.label||n.labels.includes(ui.label);
 const secHTML=s=>'<h2 class="sec">'+s+'</h2>';
 
@@ -1111,6 +1115,7 @@ function emptyNotesHTML(terms){
   if(ui.label) return '<div class="empty"><b>No notes with this label here</b>Add the label from any open note.</div>';
   if(ui.tab==='unsorted') return '<div class="empty"><b>Nothing is Unsorted</b>Every note matched a rule or was filed by hand.</div>';
   if(ui.tab==='decide') return '<div class="empty"><b>Nothing waiting on you</b>Notes you mark, and later the ones AI isn’t sure about, wait here.</div>';
+  if(ui.tab==='changed') return '<div class="empty"><b>Nothing has been changed</b>When a rule tidies a note, it waits here with what you wrote until you keep it or put it back.</div>';
   if(ui.tab!=='all'){
     const t=typeById(ui.tab), w=starterWords(ui.tab);
     return '<div class="empty"><b>No '+esc(t.name)+' notes yet</b>'+(w.length?'Start a note with '+esc(quoteList(w))+' and it lands here.':'Pick this type on any note, or add a rule for it.')+'</div>';
@@ -1622,7 +1627,12 @@ function openRule(id){
   fillSelect($('rule-label'),[['','No label']].concat(liveLabels().map(l=>[l.id,l.name])).concat([['+','New label…']]),r&&labelById(r.label)?r.label:'');
   $('rule-newtype').value=''; $('rule-newlabel').value='';
   $('rule-pin').checked=!!(r&&r.pin); $('rule-on').checked=r?r.on:true;
-  CHANGES.forEach(c=>{ $('rule-rw-'+c.id).checked=!!(r&&r.rw&&r.rw.indexOf(c.id)>=0); });
+  CHANGES.forEach(c=>{
+    $('rule-rw-'+c.id).checked=!!(r&&r.rw&&r.rw.indexOf(c.id)>=0);
+    const t=changeTally(), kept=t[c.id+'.kept']||0, undone=t[c.id+'.undone']||0, lab=$('rule-rw-'+c.id).closest('.check');
+    let tag=lab.querySelector('.tally'); if(!tag){ tag=document.createElement('i'); tag.className='tally'; lab.appendChild(tag); }
+    tag.textContent=(kept+undone)?(undone>kept?'you usually undo this':kept>undone?'you usually keep this':'you have kept it '+kept+', undone it '+undone):'';
+  });
   $('rule-del').hidden=!r;
   ruleFormSync(); show('sheet-rule'); $('sheet-rule').scrollTop=0;
 }
@@ -2368,7 +2378,7 @@ const devLabel=()=>{
 };
 const typeName=n=>{ const t=typeOf(n); return t?t.name:'Unsorted'; };
 function where(){
-  const tab=ui.tab==='all'?'All':ui.tab==='unsorted'?'Unsorted':ui.tab==='decide'?'To decide':(typeById(ui.tab)||{name:'?'}).name;
+  const tab=ui.tab==='all'?'All':ui.tab==='unsorted'?'Unsorted':ui.tab==='decide'?'To decide':ui.tab==='changed'?'Changed':(typeById(ui.tab)||{name:'?'}).name;
   const l=ui.label?labelById(ui.label):null;
   return '  ['+ui.view+(ui.view==='notes'?'/'+tab:ui.view==='archive'?'/'+ui.arch:ui.view==='orig'?'/'+ui.otab:'')+(l?' · label '+l.name:'')+(ui.q?' · searching':'')+(openId?' > '+openId.replace('sheet-',''):'')+']';
 }
