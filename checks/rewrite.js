@@ -76,6 +76,23 @@ const {chromium,startServer,newDevice,makeCloud,T,H}=require('./harness');
   T.ok(await page.evaluate(()=>data.notes.filter(n=>n.was).length)<inTab.length,'settling one takes it off the tab');
   await page.click('#tabs .tab:has-text("All")'); await H.sleep(250);
 
+  T.section('The whole pile at once');
+  await H.addNote(page,'game notes: batch one\nwith a second line');
+  await H.addNote(page,'game notes: batch two\nwith a second line');
+  await page.evaluate(()=>{ ui.tab='changed'; draw(); }); await H.sleep(300);
+  const bar=await page.textContent('#main .bar');
+  T.ok(/notes a rule changed/.test(bar),'the Changed tab offers the whole pile: '+bar.replace(/\s+/g,' ').trim().slice(0,70));
+  const n0=await page.evaluate(()=>data.notes.filter(n=>n.was).length);
+  await page.click('[data-act="chg-all"][data-id="undo"]'); await H.sleep(400);
+  T.eq(await page.evaluate(()=>data.notes.filter(n=>n.was).length),0,'putting them all back clears the pile');
+  T.ok(/game notes/i.test((await note('atch one')).text),'and every note has its own words again');
+  await page.click('#foot-act'); await H.sleep(400);
+  T.eq(await page.evaluate(()=>data.notes.filter(n=>n.was).length),n0,'Undo puts the whole pile back');
+  await page.click('[data-act="chg-all"][data-id="keep"]'); await H.sleep(400);
+  T.eq(await page.evaluate(()=>data.notes.filter(n=>n.was).length),0,'keeping them all clears it too');
+  T.ok(!/game notes/i.test((await note('atch one')).text),'with the changes kept');
+  await page.evaluate(()=>{ ui.tab='all'; draw(); }); await H.sleep(250);
+
   T.section('Writing over it myself');
   await H.addNote(page,'game notes: the board needs a border\nand a shadow');
   await page.click('#main .note.rw:has-text("board needs a border") .ncard'); await page.waitForSelector('#sheet-note.on'); await H.sleep(250);

@@ -685,7 +685,7 @@
     <div class="stack" id="links"></div>
   </details>
 
-  <p class="buildstamp" id="build">Build 33</p>
+  <p class="buildstamp" id="build">Build 34</p>
 </div>
 
 <script src="https://www.gstatic.com/firebasejs/12.11.0/firebase-app-compat.js"></script>
@@ -698,7 +698,7 @@ const APP={
   title:   'Notes',               // shown in the header
   key:     'notes-v1',            // local storage key, unique per app
   dbPath:  'notes/main',          // Firebase branch, unique per app
-  build:   'Build 33 · 30 Nov 2026',
+  build:   'Build 34 · 30 Nov 2026',
   links:[                         // shown in settings
     {label:'Stored data',       url:'https://console.firebase.google.com/project/shopping-eb9b3/database/shopping-eb9b3-default-rtdb/data/~2Fnotes~2Fmain'},
     {label:'Firebase console',  url:'https://console.firebase.google.com/project/shopping-eb9b3/overview'},
@@ -1107,6 +1107,9 @@ function drawNotes(){
   const arch=terms.length?sortNotes(pool.filter(n=>n.archived)):[];
   let h=sortRowHTML();
   { const pn=pendingProps().length; if(pn) h+='<div class="bar"><p>Claude has '+plural(pn,'suggestion','suggestions')+' for you.</p><button class="btn small" data-act="props">Review</button></div>'; }
+  if(ui.tab==='changed'&&live.length>1) h+='<div class="bar"><p>'+plural(live.length,'note a rule changed','notes a rule changed')+'.</p>'+
+    '<button class="btn small" data-act="chg-all" data-id="keep">Keep them all</button>'+
+    '<button class="btn small" data-act="chg-all" data-id="undo">Put them all back</button></div>';
   if(!live.length&&!arch.length) h=h.replace(sortRowHTML(),'')+emptyNotesHTML(terms);
   else{
     if(pinned.length) h+=secHTML('Pinned')+gridHTML(pinned);
@@ -1527,6 +1530,22 @@ function settleChanges(keepAll){              /* stop asking about this one */
   save(); fillNote(false); draw();
   flash(keepAll?'Kept.':'Back to what you wrote.');
 }
+function settleAll(keepAll){            /* the whole Changed pile in one go, with a way back */
+  const list=data.notes.filter(n=>!n.trashed&&!n.archived&&n.was);
+  if(!list.length) return;
+  const before=list.map(n=>({id:n.id,text:n.text,was:n.was,chg:(n.chg||[]).slice(),cut:n.chgCut||''}));
+  const now=Date.now();
+  list.forEach(n=>{ (n.chg||[]).forEach(id=>tallyChange(id,keepAll));
+    if(!keepAll){ n.text=n.was.trim(); n.chg=[]; }
+    n.was=''; n.chgCut=''; n.updated=now; });
+  log('note-rewrite',(keepAll?'kept':'put back')+' '+list.length+' at once');
+  save(); draw();
+  flash(keepAll?plural(list.length,'note kept','notes kept')+'.':plural(list.length,'note','notes')+' back to what you wrote.','Undo',()=>{
+    const t=Date.now();
+    before.forEach(b=>{ const n=noteById(b.id); if(!n) return; n.text=b.text; n.was=b.was; n.chg=b.chg; n.chgCut=b.cut; n.updated=t; });
+    save(); draw(); flash('Put back on the Changed pile.');
+  });
+}
 $('note-chg-keep').addEventListener('click',()=>settleChanges(true));
 $('note-chg-undo').addEventListener('click',()=>settleChanges(false));
 function clearAsk(n){ if(n&&n.ask){ n.ask=false; n.askWhy=''; } }
@@ -1793,6 +1812,7 @@ function act(a,id,el){
     case 'note-type': setNoteType(id); $('note-type-grp').open=false; break;        // picked: fold it away again, like a drop-down
     case 'note-label': toggleNoteLabel(id); break;
     case 'chg': setChange(id); break;
+    case 'chg-all': settleAll(id==='keep'); break;
     case 'note-label-new': $('note-newlabel-row').hidden=false; $('note-newlabel').focus(); break;
     case 'sort': prefs.sort=prefs.sort==='new'?'old':prefs.sort==='old'?'edit':'new'; savePrefs(); log('setting','order: '+SORT_WORD[prefs.sort]); window.scrollTo(0,0); draw(); break;
     case 'freeze': freezeNow(); break;

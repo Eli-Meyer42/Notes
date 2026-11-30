@@ -152,7 +152,8 @@ is later edited or deleted.
 How often each change is kept or undone is counted in `notes-v1-rwuse`, on the device only,
 and the rule editor shows it beside each option ("you usually undo this"). A **Changed** tab
 appears beside To decide while any note is still waiting to be settled, so a batch can be
-reviewed in one go.
+reviewed in one go, with **Keep them all** and **Put them all back** at the top of it (both
+with one Undo that restores every note).
 
 ## Small things
 

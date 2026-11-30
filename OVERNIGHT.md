@@ -162,3 +162,8 @@ whole App notes note rides along with it.
   the two that it once got wrong. The two-tier rule from Build 12 holds: the Passport
   checklist and Under the Bed are lists, the Abba reflection with two numbered points and the
   Time and Bandwidth reflection with bullet summaries are not. Now locked in as a test.
+
+### 30 Nov — the Changed pile in one go
+- **Keep them all** and **Put them all back** at the top of the Changed tab, each with a
+  single Undo that restores every note it touched. Opening ten notes one at a time to agree
+  with all of them is not a review, it is a chore.
