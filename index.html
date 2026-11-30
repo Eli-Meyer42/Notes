@@ -627,7 +627,7 @@
     <div class="stack" id="links"></div>
   </details>
 
-  <p class="buildstamp" id="build">Build 21</p>
+  <p class="buildstamp" id="build">Build 22</p>
 </div>
 
 <script src="https://www.gstatic.com/firebasejs/12.11.0/firebase-app-compat.js"></script>
@@ -640,7 +640,7 @@ const APP={
   title:   'Notes',               // shown in the header
   key:     'notes-v1',            // local storage key, unique per app
   dbPath:  'notes/main',          // Firebase branch, unique per app
-  build:   'Build 21 · 29 Nov 2026',
+  build:   'Build 22 · 30 Nov 2026',
   links:[                         // shown in settings
     {label:'Stored data',       url:'https://console.firebase.google.com/project/shopping-eb9b3/database/shopping-eb9b3-default-rtdb/data/~2Fnotes~2Fmain'},
     {label:'Firebase console',  url:'https://console.firebase.google.com/project/shopping-eb9b3/overview'},
@@ -787,6 +787,26 @@ const parseWords=s=>{ const seen={}; return String(s).split(',').map(w=>w.trim()
 /* Notes the rules may still file: no type, and not put there by hand. */
 const unsortedPool=()=>data.notes.filter(n=>!n.trashed&&!typeOf(n)&&n.typeBy!=='hand');
 
+/* ---------- App notes: one running note about the app itself ----------
+   Say "note ..." the way you do in the Shopping app and it is added to one note
+   instead of starting a new one. That whole note rides along with every log
+   send, because it is about the app, so Claude always has it. */
+const APPNOTE_TYPE='App notes', APPNOTE_HEAD='App notes';
+const APPNOTE_OPEN=/^\s*(?:ok(?:ay)?[,. ]+)?notes?\b[\s,.:;-]*/i, APPNOTE_END=/[\s,]*\bend\s+notes?\b[\s,.!]*$/i;
+const appNote=()=>data.notes.filter(n=>!n.trashed&&typeName(n)===APPNOTE_TYPE).sort((a,b)=>a.created-b.created)[0]||null;
+function appNoteBody(text){                       /* "note the thing ... end note" -> "the thing ..." */
+  let t=String(text).replace(APPNOTE_END,'').replace(APPNOTE_OPEN,'').trim();
+  return t?t[0].toUpperCase()+t.slice(1):'';
+}
+function addToAppNote(text,src){
+  const body=appNoteBody(text); if(!body) return null;
+  const now=Date.now(), line=dayText(now)+' — '+body;
+  let n=appNote();
+  if(n){ n.text=n.text.replace(/\s+$/,'')+'\n\n'+line; n.updated=now; }
+  else{ n=addNote(APPNOTE_HEAD+'\n\n'+line,src,addType(APPNOTE_TYPE).id); n.pinned=true; }
+  log('app-note','added "'+clip(body,60)+'"');
+  return n;
+}
 function addNote(text,src,handType){
   const now=Date.now();
   const n={id:uid('n'),text:text,type:'',typeBy:'',rule:'',labels:[],pinned:false,archived:false,trashed:false,
@@ -1153,6 +1173,18 @@ function saveComposer(){
   const ta=$('new-text'), text=ta.value.trim();
   if(!text){ if(Date.now()-savedAt>1500) flash('Nothing to save yet.'); return; }
   savedAt=Date.now();
+  if(cmpHand==null&&APPNOTE_OPEN.test(text)&&appNoteBody(text)){
+    const d=noteById(cmpDraft); if(isDraft(d)){ d.trashed=true; d.updated=Date.now(); }
+    const an=addToAppNote(text,voiceUsed?'voice':'typed'), before=an.text;
+    cmpDraft=''; save(); setDraft(''); $('new-text').value=''; closeSheets(); draw();
+    flash('Added to App notes.','Undo',()=>{                      /* takes the line back off */
+      const m=appNote(); if(!m) return;
+      const cut=before.lastIndexOf('\n\n');
+      if(cut>0&&m.id===an.id) m.text=before.slice(0,cut); else m.trashed=true;
+      m.updated=Date.now(); save(); draw();
+    });
+    return;
+  }
   let n=noteById(cmpDraft);
   if(isDraft(n)){                               /* a finished draft stops being a draft and files itself */
     n.text=text; n.updated=Date.now(); n.src=voiceUsed?'voice':n.src;
@@ -2275,6 +2307,7 @@ async function sendLog(manual,keepalive){
   const body={app:APP.title,build:APP.build,device:devLabel(),agent:navigator.userAgent,sentAt:new Date().toISOString(),from:from,to:to,lost:lost,
     covers:[new Date(batch[0].t).toISOString(),new Date(batch[batch.length-1].t).toISOString()],
     notes:live.length,unsorted:live.filter(n=>!typeOf(n)).length,
+    appNotes:appNote()?appNote().text:'',
     rules:liveRules().map((r,i)=>(i+1)+'. '+(r.on?'':'(off) ')+ruleText(r)+' -> '+((typeById(r.type)||{name:'?'}).name)),
     entries:batch.map(e=>[e.t,e.k,e.d])};
   ghBusy=true; ghState='Sending '+batch.length+'…'; ghPaint();

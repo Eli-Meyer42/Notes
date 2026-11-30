@@ -127,3 +127,7 @@ Leaving the writing box with words in it keeps them as a real note typed **Draft
 ## To decide
 
 A note can carry `ask` (and `askWhy`). Those notes get a **To decide** tab beside Unsorted, and an amber edge on the card. Mark or unmark one from the press-and-hold menu; filing it by hand, from the note screen or from a suggestion, counts as deciding and clears the flag. A `file` suggestion may set `"ask": true` with a `why`, or `"ask": false`. Later this is where AI puts anything it is not sure about.
+
+## App notes
+
+Saying or typing a note that opens with **note** (and optionally closes with **end note**) does not make a new note: the words after the opener are added, with the day in front, to one running note typed **App notes**, which is pinned. Its whole text goes out with every log send as `appNotes`, so it always reaches Claude with the activity log. Picking a type by hand in the writing box turns this off for that note.
