@@ -130,4 +130,4 @@ A note can carry `ask` (and `askWhy`). Those notes get a **To decide** tab besid
 
 ## App notes
 
-Saying or typing a note that opens with **note** (and optionally closes with **end note**) does not make a new note: the words after the opener are added, with the day in front, to one running note typed **App notes**, which is pinned. Its whole text goes out with every log send as `appNotes`, so it always reaches Claude with the activity log. Picking a type by hand in the writing box turns this off for that note.
+Saying or typing a note that opens with **note** (spoken, also **no**, **know** or **now**, which dictation often hears instead, when at least three words follow) (and optionally closes with **end note**) does not make a new note: the words after the opener are added, with the day in front, to one running note typed **App notes**, which is pinned. Its whole text goes out with every log send as `appNotes`, so it always reaches Claude with the activity log. Picking a type by hand in the writing box turns this off for that note.

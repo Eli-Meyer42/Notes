@@ -627,7 +627,7 @@
     <div class="stack" id="links"></div>
   </details>
 
-  <p class="buildstamp" id="build">Build 22</p>
+  <p class="buildstamp" id="build">Build 23</p>
 </div>
 
 <script src="https://www.gstatic.com/firebasejs/12.11.0/firebase-app-compat.js"></script>
@@ -640,7 +640,7 @@ const APP={
   title:   'Notes',               // shown in the header
   key:     'notes-v1',            // local storage key, unique per app
   dbPath:  'notes/main',          // Firebase branch, unique per app
-  build:   'Build 22 · 30 Nov 2026',
+  build:   'Build 23 · 30 Nov 2026',
   links:[                         // shown in settings
     {label:'Stored data',       url:'https://console.firebase.google.com/project/shopping-eb9b3/database/shopping-eb9b3-default-rtdb/data/~2Fnotes~2Fmain'},
     {label:'Firebase console',  url:'https://console.firebase.google.com/project/shopping-eb9b3/overview'},
@@ -793,13 +793,18 @@ const unsortedPool=()=>data.notes.filter(n=>!n.trashed&&!typeOf(n)&&n.typeBy!=='
    send, because it is about the app, so Claude always has it. */
 const APPNOTE_TYPE='App notes', APPNOTE_HEAD='App notes';
 const APPNOTE_OPEN=/^\s*(?:ok(?:ay)?[,. ]+)?notes?\b[\s,.:;-]*/i, APPNOTE_END=/[\s,]*\bend\s+notes?\b[\s,.!]*$/i;
+/* dictation hears "note" as "no", "know" or "now" about half the time, so those count
+   too when the words were spoken — and the toast's Undo is there when it guesses wrong */
+const APPNOTE_HEARD=/^\s*(?:ok(?:ay)?[,. ]+)?(?:no|nope|know|now)\b[\s,.:;-]+(?=\S+\s+\S+\s+\S)/i;
+const appNoteOpener=(text,src)=>APPNOTE_OPEN.test(text)?APPNOTE_OPEN:(src==='voice'&&APPNOTE_HEARD.test(text)?APPNOTE_HEARD:null);
 const appNote=()=>data.notes.filter(n=>!n.trashed&&typeName(n)===APPNOTE_TYPE).sort((a,b)=>a.created-b.created)[0]||null;
-function appNoteBody(text){                       /* "note the thing ... end note" -> "the thing ..." */
-  let t=String(text).replace(APPNOTE_END,'').replace(APPNOTE_OPEN,'').trim();
+function appNoteBody(text,src){                   /* "note the thing ... end note" -> "the thing ..." */
+  const open=appNoteOpener(text,src); if(!open) return '';
+  let t=String(text).replace(APPNOTE_END,'').replace(open,'').trim();
   return t?t[0].toUpperCase()+t.slice(1):'';
 }
 function addToAppNote(text,src){
-  const body=appNoteBody(text); if(!body) return null;
+  const body=appNoteBody(text,src); if(!body) return null;
   const now=Date.now(), line=dayText(now)+' — '+body;
   let n=appNote();
   if(n){ n.text=n.text.replace(/\s+$/,'')+'\n\n'+line; n.updated=now; }
@@ -1173,9 +1178,10 @@ function saveComposer(){
   const ta=$('new-text'), text=ta.value.trim();
   if(!text){ if(Date.now()-savedAt>1500) flash('Nothing to save yet.'); return; }
   savedAt=Date.now();
-  if(cmpHand==null&&APPNOTE_OPEN.test(text)&&appNoteBody(text)){
+  const asHeard=voiceUsed?'voice':'typed';
+  if(cmpHand==null&&appNoteBody(text,asHeard)){
     const d=noteById(cmpDraft); if(isDraft(d)){ d.trashed=true; d.updated=Date.now(); }
-    const an=addToAppNote(text,voiceUsed?'voice':'typed'), before=an.text;
+    const an=addToAppNote(text,asHeard), before=an.text;
     cmpDraft=''; save(); setDraft(''); $('new-text').value=''; closeSheets(); draw();
     flash('Added to App notes.','Undo',()=>{                      /* takes the line back off */
       const m=appNote(); if(!m) return;
