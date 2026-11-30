@@ -76,6 +76,24 @@ const {chromium,startServer,newDevice,makeCloud,T,H}=require('./harness');
   T.ok(await page.evaluate(()=>data.notes.filter(n=>n.was).length)<inTab.length,'settling one takes it off the tab');
   await page.click('#tabs .tab:has-text("All")'); await H.sleep(250);
 
+  T.section('Writing over it myself');
+  await H.addNote(page,'game notes: the board needs a border\nand a shadow');
+  await page.click('#main .note.rw:has-text("board needs a border") .ncard'); await page.waitForSelector('#sheet-note.on'); await H.sleep(250);
+  await page.fill('#note-text','my own words entirely'); await page.click('#note-done'); await H.sleep(400);
+  const own=await note('my own words');
+  T.eq([own.text,own.was],['my own words entirely',''],'editing it by hand makes it mine, and the panel stops asking');
+
+  T.section('Undoing the strip still works after the rule changes');
+  await H.addNote(page,'game notes: the dock should slide\nnot fade');
+  await page.evaluate(()=>{ const r=data.rules.find(x=>x.id==='r-app'); r.words=['something else entirely']; r.u=Date.now()+1; save(); });
+  await page.click('#main .note.rw:has-text("dock should slide") .ncard'); await page.waitForSelector('#sheet-note.on'); await H.sleep(250);
+  await page.click('#note-chg-grp>summary'); await page.click('#note-chg-list [data-id="strip"]'); await H.sleep(300);
+  T.ok(/^game notes/i.test((await note('dock should slide')).text),'the opening words come back');
+  await page.click('#note-chg-list [data-id="strip"]'); await H.sleep(300);
+  T.ok(!/game notes/i.test((await note('dock should slide')).text),'and go away again');
+  await page.evaluate(()=>{ const r=data.rules.find(x=>x.id==='r-app'); r.words=['game notes']; r.u=Date.now()+2; save(); });
+  await H.close(page);
+
   T.section('It is remembered, and it travels');
   T.ok(await page.evaluate(()=>{ const t=JSON.parse(localStorage.getItem('notes-v1-rwuse')||'{}'); return (t['ticks.undone']||0)>0&&(t['strip.undone']||0)>0; }),'how often each change is kept or undone is counted on the device');
   T.ok(await page.evaluate(()=>!JSON.stringify(snap()).includes('rwuse')),'that tally stays on the device');

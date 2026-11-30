@@ -685,7 +685,7 @@
     <div class="stack" id="links"></div>
   </details>
 
-  <p class="buildstamp" id="build">Build 32</p>
+  <p class="buildstamp" id="build">Build 33</p>
 </div>
 
 <script src="https://www.gstatic.com/firebasejs/12.11.0/firebase-app-compat.js"></script>
@@ -698,7 +698,7 @@ const APP={
   title:   'Notes',               // shown in the header
   key:     'notes-v1',            // local storage key, unique per app
   dbPath:  'notes/main',          // Firebase branch, unique per app
-  build:   'Build 32 · 30 Nov 2026',
+  build:   'Build 33 · 30 Nov 2026',
   links:[                         // shown in settings
     {label:'Stored data',       url:'https://console.firebase.google.com/project/shopping-eb9b3/database/shopping-eb9b3-default-rtdb/data/~2Fnotes~2Fmain'},
     {label:'Firebase console',  url:'https://console.firebase.google.com/project/shopping-eb9b3/overview'},
@@ -831,16 +831,18 @@ function classify(text){
   return null;
 }
 function applyRewrite(n,c){
-  const was=n.text, kept=[];
+  const was=n.text, kept=[], cut=stripOpener(was,(c&&c.rule&&c.rule.words)||[]);
+  n.chgCut=(cut!==was)?was.slice(0,was.length-cut.length):'';
   /* keep only the changes that actually did something to this note, so the list he reviews
      never offers to undo something that had no effect */
   ruleChanges(c&&c.rule).forEach(id=>{
-    if(rewriteWith(was,kept.concat([id]),c.rule)!==rewriteWith(was,kept,c.rule)) kept.push(id);
+    if(rewriteWith(was,kept.concat([id]),c.rule,n.chgCut)!==rewriteWith(was,kept,c.rule,n.chgCut)) kept.push(id);
   });
   if(!kept.length) return;
-  const out=rewriteWith(was,kept,c.rule);
+  const out=rewriteWith(was,kept,c.rule,n.chgCut);
   if(out===was) return;
   n.was=was; n.chg=kept; n.text=out;
+  if(!kept.includes('strip')) n.chgCut='';
   log('note-rewrite',(c&&c.rule?'rule '+c.n+': ':'')+kept.join(', '));
 }
 function fileByRule(n,c){
@@ -892,9 +894,12 @@ function tidyText(text){
   return t;
 }
 /* build the text from what he wrote plus whichever changes are kept */
-function rewriteWith(was,keep,rule){
+function rewriteWith(was,keep,rule,cut){
   let t=was;
-  if(keep.includes('strip')&&rule) t=stripOpener(t,rule.words);
+  if(keep.includes('strip')){
+    if(cut&&t.slice(0,cut.length)===cut) t=t.slice(cut.length);
+    else if(rule) t=stripOpener(t,rule.words);
+  }
   if(keep.includes('ticks')) t=tickLines(t);
   if(keep.includes('tidy')) t=tidyText(t);
   return t.trim()||was.trim();
@@ -934,7 +939,7 @@ function addToAppNote(text,src){
 function addNote(text,src,handType){
   const now=Date.now();
   const n={id:uid('n'),text:text,type:'',typeBy:'',rule:'',labels:[],pinned:false,archived:false,trashed:false,
-           ask:false,askWhy:'',was:'',chg:[],created:now,updated:now,src:src==='voice'?'voice':'typed'};
+           ask:false,askWhy:'',was:'',chg:[],chgCut:'',created:now,updated:now,src:src==='voice'?'voice':'typed'};
   if(handType!=null&&typeById(handType)){ n.type=handType; n.typeBy='hand'; }
   else{ const c=classify(text); fileByRule(n,c); applyRewrite(n,c); }
   data.notes.push(n);
@@ -1461,7 +1466,7 @@ function fillNote(first){
   chgBox.hidden=!n.was;
   if(n.was){
     const kept=n.chg||[], r=ruleOf(n);
-    const offered=CHANGES.filter(c=>kept.includes(c.id)||rewriteWith(n.was,kept.concat([c.id]),r)!==n.text);
+    const offered=CHANGES.filter(c=>kept.includes(c.id)||rewriteWith(n.was,kept.concat([c.id]),r,n.chgCut)!==n.text);
     $('note-chg-val').textContent=kept.length?plural(kept.length,'change','changes')+' kept':'back to yours';
     $('note-chg-was').textContent=n.was;
     $('note-chg-list').innerHTML=offered.map(c=>'<div class="chgrow"><span>'+esc(c.name)+'</span>'+
@@ -1485,6 +1490,9 @@ function commitNoteText(){
   const v=$('note-text').value;
   if(v===curOpenText||!v.trim()) return false;
   const was=typeName(n), len=n.text.length;
+  if(n.was&&v!==rewriteWith(n.was,n.chg||[],ruleOf(n),n.chgCut)){     /* he has written over it: it is his now */
+    n.was=''; n.chg=[]; n.chgCut='';
+  }
   n.text=v; curOpenText=v; n.updated=Date.now();
   if(!typeOf(n)&&n.typeBy!=='hand') fileByRule(n,classify(v));
   log('note-edit','"'+clip(v,60)+'" · '+len+' → '+v.length+' chars'+(typeName(n)!==was?' · re-filed '+was+' → '+typeName(n):''));
@@ -1503,7 +1511,7 @@ function setChange(id){                       /* keep or undo one change on its 
   const kept=(n.chg||[]).slice(), i=kept.indexOf(id), now=!(i>=0);
   if(i>=0) kept.splice(i,1); else kept.push(id);
   n.chg=CHANGES.map(c=>c.id).filter(x=>kept.includes(x));
-  n.text=rewriteWith(n.was,n.chg,ruleOf(n)); n.updated=Date.now();
+  n.text=rewriteWith(n.was,n.chg,ruleOf(n),n.chgCut); n.updated=Date.now();
   $('note-text').value=n.text; curOpenText=n.text;
   tallyChange(id,now); log('note-rewrite',(now?'kept ':'undid ')+id);
   save(); fillNote(false); draw();
@@ -1513,7 +1521,7 @@ function settleChanges(keepAll){              /* stop asking about this one */
   commitNoteText();
   (n.chg||[]).forEach(id=>tallyChange(id,keepAll));
   if(!keepAll){ n.text=n.was.trim(); n.chg=[]; }
-  n.was=''; n.updated=Date.now();
+  n.was=''; n.chgCut=''; n.updated=Date.now();
   $('note-text').value=n.text; curOpenText=n.text;
   log('note-rewrite',keepAll?'kept the changes':'back to what he wrote');
   save(); fillNote(false); draw();
@@ -2633,7 +2641,7 @@ function normalize(d){
       type:n.type?String(n.type):'',typeBy:(n.typeBy==='rule'||n.typeBy==='hand')?n.typeBy:'',rule:n.rule?String(n.rule):'',
       labels:arr(n.labels).map(String),pinned:!!n.pinned,archived:!!n.archived,trashed:!!n.trashed,
       ask:!!n.ask,askWhy:n.askWhy==null?'':String(n.askWhy).slice(0,200),
-      was:n.was==null?'':String(n.was),chg:arr(n.chg).map(String),
+      was:n.was==null?'':String(n.was),chg:arr(n.chg).map(String),chgCut:n.chgCut==null?'':String(n.chgCut),
       created:+n.created||0,updated:+n.updated||0,src:n.src==='voice'?'voice':'typed'})),
     types:arr(d.types).filter(t=>t&&t.id).map(t=>({id:String(t.id),name:String(t.name||'Type'),
       color:HEX.test(t.color)?t.color:COLORS[5],pos:+t.pos||0,del:!!t.del,u:+t.u||0})),

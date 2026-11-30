@@ -137,3 +137,17 @@ whole App notes note rides along with it.
   sentences now, so only two things needed changing:
   tick boxes in a preview showed as `- [ ]` markup and now show as ☐ and ☑, and a type that
   does not exist yet said "new" beside it, which now reads "a new type".
+
+### 30 Nov — looping: privacy, reach, and hardening what I built
+- Scanned the whole repo for anything secret. Clean: the only keys in it are the public
+  Firebase one (by design) and obviously fake ones in the tests. The activity log still keeps
+  at most the first 40–60 characters of a note, as before.
+- `checks/a11y.js` (13 checks): every control on every screen has a name, tabbing works and
+  shows where it is, all eleven sheets are proper dialogs that Escape closes, nothing spills
+  off the side at 22px text, and the page respects "reduce motion". All passed, no changes
+  needed.
+- Hardened the rewrite work after re-reading it:
+  - editing a changed note by hand now settles it — the words are his, and the panel stops
+    offering to undo a rule's work on top of his own edit;
+  - the exact opening words that were cut are remembered on the note, so undoing and redoing
+    that change still works if the rule is later edited or deleted.
