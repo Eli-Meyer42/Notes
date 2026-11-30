@@ -131,3 +131,9 @@ whole App notes note rides along with it.
 - `checks/stress.js` (12 checks): two devices editing one note, a delete racing an edit, a
   suggestion for a note that has since changed, restoring the same backup twice, and a type
   deleted on one device while the other is using it. All clean.
+
+### 30 Nov — the suggestion screen, read again
+- Looked at it with six kinds of suggestion on screen at phone size. It reads as plain
+  sentences now, so only two things needed changing:
+  tick boxes in a preview showed as `- [ ]` markup and now show as ☐ and ☑, and a type that
+  does not exist yet said "new" beside it, which now reads "a new type".

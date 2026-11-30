@@ -61,7 +61,7 @@ const {chromium,startServer,newDevice,T,H}=require('./harness');
     {id:'r3-4',kind:'edit',note:ids['Saying'],text:'Better to feel pain than to feel nothing at all',type:'Quote',drops:['Saying']},
     {id:'r3-5',kind:'combine',sources:[ids['Car'],ids['Kitchen']],text:'Life Quality\n\nCar\nSaved seat positions\n\nKitchen\nPop up sockets',type:'Wish list',labels:['Home']}]}),sha:'p3'};
   await page.click('#gear'); await H.waitSheet(page,'sheet-set'); await page.click('#share-check'); await H.waitSheet(page,'sheet-props');
-  T.eq(await page.evaluate(()=>Array.from(document.querySelectorAll('#props-list .prop h4')).map(h=>h.textContent)),['File 3 notes as Quotenew','Remove the header and file it as Quotenew','Combine 2 notes into one and file it as Wish listnew, label it Home'],'cards read as one plain sentence each, and the three identical filings are one card');
+  T.eq(await page.evaluate(()=>Array.from(document.querySelectorAll('#props-list .prop h4')).map(h=>h.textContent)),['File 3 notes as Quotea new type','Remove the header and file it as Quotea new type','Combine 2 notes into one and file it as Wish lista new type, label it Home'],'cards read as one plain sentence each, and the three identical filings are one card');
   await H.sleep(250); await page.screenshot({path:'shots/40-props.png',fullPage:false});
   await page.evaluate(()=>{ document.getElementById('sheet-props').scrollTop=700; }); await H.sleep(200); await page.screenshot({path:'shots/41-props.png'});
   await page.evaluate(()=>{ document.getElementById('sheet-props').scrollTop=0; });

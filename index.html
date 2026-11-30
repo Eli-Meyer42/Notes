@@ -685,7 +685,7 @@
     <div class="stack" id="links"></div>
   </details>
 
-  <p class="buildstamp" id="build">Build 31</p>
+  <p class="buildstamp" id="build">Build 32</p>
 </div>
 
 <script src="https://www.gstatic.com/firebasejs/12.11.0/firebase-app-compat.js"></script>
@@ -698,7 +698,7 @@ const APP={
   title:   'Notes',               // shown in the header
   key:     'notes-v1',            // local storage key, unique per app
   dbPath:  'notes/main',          // Firebase branch, unique per app
-  build:   'Build 31 · 30 Nov 2026',
+  build:   'Build 32 · 30 Nov 2026',
   links:[                         // shown in settings
     {label:'Stored data',       url:'https://console.firebase.google.com/project/shopping-eb9b3/database/shopping-eb9b3-default-rtdb/data/~2Fnotes~2Fmain'},
     {label:'Firebase console',  url:'https://console.firebase.google.com/project/shopping-eb9b3/overview'},
@@ -2071,7 +2071,7 @@ const propBlocked=it=>propIds(it).some(id=>!noteById(id))||(it.kind==='combine'&
 /* One line saying what a suggestion does, in plain words: "File as [Quote]", "Combine 3 notes into one". */
 function typeChip(name){
   const t=liveTypes().find(x=>lc(x.name)===lc(name));
-  return t?chipHTML(t):'<span class="chip">'+esc(name)+'</span><span class="pnew">new</span>';
+  return t?chipHTML(t):'<span class="chip">'+esc(name)+'</span><span class="pnew">a new type</span>';
 }
 function propExtras(it){
   const bits=[];
@@ -2107,7 +2107,9 @@ function diffInline(a,b){
   }
   return h.replace(/^\s+/,'');
 }
-const noteBox=id=>{ const n=noteById(id); return '<div class="pnote">'+(n?esc(n.text):'This note no longer exists.')+'</div>'; };
+const showTicks=t=>t.replace(/^(\s*)(?:[-*•]\s+)?\[( |x|X)\]\s?/gm,(m,sp,x)=>sp+(x===' '?'☐ ':'☑ '));
+const pnote=t=>'<div class="pnote">'+esc(showTicks(String(t)))+'</div>';
+const noteBox=id=>{ const n=noteById(id); return n?pnote(n.text):'<div class="pnote">This note no longer exists.</div>'; };
 const fileSig=it=>it.kind==='file'&&!it.why?JSON.stringify([it.type||'',it.labels||[],it.pinned,it.archived]):'';
 /* Suggestions that do the same thing to different notes are shown as one card with a tick per note. */
 function propGroups(list){
@@ -2121,8 +2123,8 @@ function propCardHTML(g){
   if(many) b=g.items.map(x=>'<label class="pk"><input type="checkbox" checked data-pid="'+esc(x.id)+'"><span>'+esc((noteById(x.note)||{text:''}).text)+'</span></label>'+(propWarn(x)?'<p class="pwarn">'+esc(propWarn(x))+'</p>':'')).join('');
   else if(it.kind==='file'||it.kind==='trash') b=noteBox(it.note);
   else if(it.kind==='edit'){ const n=noteById(it.note); b='<div class="pnote">'+diffInline(n?n.text:'',String(it.text||''))+'</div>'; }
-  else if(it.kind==='combine') b='<div class="pnote">'+esc(it.text||'')+'</div><details><summary>The '+propIds(it).length+' notes it comes from</summary>'+propIds(it).map(noteBox).join('')+'<p class="pfine">The first becomes the combined note. The others move to the trash.</p></details>';
-  else if(it.kind==='split') b=noteBox(it.note)+'<p class="pfine">becomes</p>'+(it.parts||[]).map((t,i)=>'<div class="pnote">'+esc(t)+'</div>'+(Array.isArray(it.partTypes)&&it.partTypes[i]!==undefined?'<p class="pfine">→ '+esc(it.partTypes[i]||'Unsorted')+'</p>':'')).join('');
+  else if(it.kind==='combine') b=pnote(it.text||'')+'<details><summary>The '+propIds(it).length+' notes it comes from</summary>'+propIds(it).map(noteBox).join('')+'<p class="pfine">The first becomes the combined note. The others move to the trash.</p></details>';
+  else if(it.kind==='split') b=noteBox(it.note)+'<p class="pfine">becomes</p>'+(it.parts||[]).map((t,i)=>pnote(t)+(Array.isArray(it.partTypes)&&it.partTypes[i]!==undefined?'<p class="pfine">→ '+esc(it.partTypes[i]||'Unsorted')+'</p>':'')).join('');
   else if(it.kind==='rule') b='<div class="pnote">If a note '+esc(ruleText({cond:it.cond,words:it.words||[]}))+', file it as '+typeChip(it.type||'?')+(it.label?' and label it '+esc(it.label):'')+(it.pin?' and pin it':'')+'.<br>It goes '+(it.first?'first':'last')+' in the list.</div>';
   else if(it.kind==='type'||it.kind==='label') b='<div class="pnote">'+esc(it.name||'')+(it.rename?' → '+esc(it.rename):'')+'</div>';
   const yes=many?'<button class="btn primary" data-act="grp-yes" data-id="'+esc(g.items.map(x=>x.id).join(' '))+'">Yes to '+g.items.length+'</button>':(blocked?'':'<button class="btn primary" data-act="prop-yes" data-id="'+esc(it.id)+'">Yes</button>');
