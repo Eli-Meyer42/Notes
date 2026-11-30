@@ -4,7 +4,7 @@ Everything is on the branch **overnight**. The live app has not changed: it is s
 Build 27 until you say otherwise. Nothing of yours was touched — no real notes, no originals,
 no Firebase data, no log repo. Every test ran against made-up notes on this machine.
 
-The branch ends at **Build 32**.
+The branch ends at **Build 34**.
 
 ## 1. What was fixed
 
@@ -21,12 +21,20 @@ The branch ends at **Build 32**.
 - **Markup showed through in suggestions.** A tick box in a suggested change read `- [ ]`.
   It shows as ☐ and ☑ now. A type that does not exist yet said "new"; it says "a new type".
 
+One more thing I hardened rather than fixed: if you edit a changed note by hand, it now
+stops offering to undo the rule's work on top of your own words, and the exact opening words
+a rule cut are remembered on the note, so undo and redo still work if you later change or
+delete that rule.
+
 I hunted for more and did not find any. Things I specifically checked and found already
 sound: notes written with no connection, reloading with no connection, Hebrew and emoji,
 an 8,000-character note, a note of nothing but spaces, tick boxes surviving a reload, links,
 names that clash only by capitals, a type deleted while notes are using it, 120 notes at
 once, two devices editing the same note, a delete racing an edit, a suggestion for a note
-that has since changed, and restoring the same backup twice.
+that has since changed, and restoring the same backup twice. Also: it is as quick at 1,000 notes as at 100; every
+control on every screen has a name for a screen reader; the keyboard can get everywhere;
+nothing spills off the side at 22px text; and the list rule still gets your real notes right,
+including the two it once got wrong.
 
 ## 2. What was cleaned up
 
@@ -34,7 +42,7 @@ Honestly: nothing needed removing. I scanned for functions, values and page elem
 are never used again and the list came back empty. The duplication that is left is the kind
 where merging it would make the code harder to follow, not easier, so I left it alone.
 
-What I did add is a safety net: **21 test files, about 600 checks**, now living with the app
+What I did add is a safety net: **26 test files, about 700 checks**, now living with the app
 in `checks/`. They stand in for Firebase, the fonts, the microphone and GitHub, so a test can
 never reach anything real. All of them pass.
 
@@ -48,7 +56,8 @@ never reach anything real. All of them pass.
   wrote, each change listed on its own with a Kept/Undone button, and **Keep it** or
   **Back to what I wrote** at the bottom. That is the "keep some of it" you asked for.
 - **A Changed tab**, beside To decide, holding every note still waiting on you — the group
-  you wanted to look over in one go, made of your own notes instead of my samples.
+  you wanted to look over in one go, made of your own notes instead of my samples. At the top
+  of it, **Keep them all** and **Put them all back**, each with one Undo.
 - **The app counts what you actually do** with each kind of change, on the phone only, and
   tells you in the rule editor: "you usually undo this". That is the whole learning loop.
   It reports; you decide; nothing moves on its own.
@@ -94,7 +103,7 @@ On your phone, in the browser:
 2. Tap **Create pull request**, then **Create pull request** again on the next screen.
 3. Tap **Merge pull request**, then **Confirm merge**.
 4. Wait about a minute, then open the **[app](https://eli-meyer42.github.io/Notes/)** and
-   check the bottom of settings says **Build 32 · 30 Nov 2026**.
+   check the bottom of settings says **Build 34 · 30 Nov 2026**.
 
 If you would rather have it piece by piece, say so and I will split it into separate changes
 you can take one at a time.
