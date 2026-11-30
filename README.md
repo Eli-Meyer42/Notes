@@ -148,6 +148,13 @@ shows what was written, lists each change with a Kept/Undone button, and offers 
 or **Back to what I wrote**. Settling either way clears `was`, so the note stops asking.
 How often each change is kept or undone is counted in `notes-v1-rwuse`, on the device only.
 
+## Small things
+
+**Copy** and **Share** sit in the press-and-hold menu. Share only appears where the phone
+can share; if sharing fails the note is copied instead, and backing out of the share sheet
+says nothing. **Back to the top** appears at the bottom left once the list is 1,200px deep,
+clear of the + button, and hides itself again at the top or under an open sheet.
+
 ## Dark mode
 
 The palette is all CSS variables, so night mode is one `@media (prefers-color-scheme:dark)`

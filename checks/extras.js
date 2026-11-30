@@ -1,0 +1,54 @@
+// Copy, Share and the way back to the top.
+const {chromium,startServer,newDevice,makeCloud,T,H}=require('./harness');
+(async()=>{ try{ const srv=await startServer(); const b=await chromium.launch({executablePath:'/usr/bin/google-chrome'});
+  const dev=await newDevice(b,{cloud:makeCloud(),context:{viewport:{width:384,height:832},permissions:['clipboard-read','clipboard-write']}}), page=dev.page;
+  await H.open(page);
+  await H.addNote(page,'idea a note worth sending to someone else');
+
+  T.section('Copy');
+  await H.menu(page,'worth sending');
+  T.ok(await page.isVisible('#menu-copy'),'the hold menu offers Copy');
+  await page.click('#menu-copy'); await H.sleep(400);
+  T.eq(await H.toast(page),'Copied.','it says it copied');
+  T.eq(await page.evaluate(()=>navigator.clipboard.readText()),'idea a note worth sending to someone else','and the note is really on the clipboard');
+  T.eq(await H.sheet(page),null,'the menu closes');
+
+  T.section('Share');
+  T.ok(await page.evaluate(()=>!navigator.share),'this browser cannot share');
+  await H.menu(page,'worth sending');
+  T.ok(await page.evaluate(()=>document.getElementById('menu-share').hidden),'so Share is not offered');
+  await H.close(page);
+  await page.evaluate(()=>{ window.__shared=null; navigator.share=d=>{ window.__shared=d; return Promise.resolve(); }; });
+  await H.menu(page,'worth sending');
+  T.ok(!(await page.evaluate(()=>document.getElementById('menu-share').hidden)),'where the phone can share, Share is there');
+  await page.click('#menu-share'); await H.sleep(400);
+  T.eq(await page.evaluate(()=>window.__shared&&window.__shared.text),'idea a note worth sending to someone else','it hands the note to the phone');
+  T.eq(await H.sheet(page),null,'and closes');
+  await page.evaluate(()=>{ navigator.share=()=>Promise.reject(Object.assign(new Error('no'),{name:'AbortError'})); });
+  await H.menu(page,'worth sending');
+  await page.evaluate(()=>{ document.getElementById('foot').classList.remove('on'); });
+  await page.click('#menu-share'); await H.sleep(500);
+  T.eq(await H.toast(page),'','backing out of the share sheet says nothing at all');
+
+  T.section('Back to the top');
+  await H.close(page);
+  await page.evaluate(()=>{ const now=Date.now();
+    for(let i=0;i<60;i++) data.notes.push({id:'f'+i,text:'Filler note '+i+' with a line of text on it.',type:'',typeBy:'',rule:'',labels:[],pinned:false,archived:false,trashed:false,ask:false,askWhy:'',was:'',chg:[],created:now-i*6e5,updated:now-i*6e5,src:'typed'});
+    save(); draw(); });
+  T.ok(await page.evaluate(()=>document.getElementById('totop').hidden),'at the top of the list there is no back-to-top button');
+  await page.evaluate(()=>window.scrollTo(0,2000)); await H.sleep(400);
+  T.ok(!(await page.evaluate(()=>document.getElementById('totop').hidden)),'well down the list it appears');
+  const box=await page.evaluate(()=>{ const t=document.getElementById('totop').getBoundingClientRect(), f=document.getElementById('fab').getBoundingClientRect();
+    return {clash:t.right>f.left&&t.left<f.right&&t.bottom>f.top&&t.top<f.bottom,inside:t.left>=0&&t.right<=innerWidth,h:Math.round(t.height)}; });
+  T.ok(!box.clash&&box.inside&&box.h>=40,'it sits clear of the + button and is big enough to tap');
+  await page.click('#totop'); await H.sleep(900);
+  T.ok(await page.evaluate(()=>scrollY)<40,'tapping it goes back to the top');
+  await H.sleep(600);
+  T.ok(await page.evaluate(()=>document.getElementById('totop').hidden),'and it puts itself away');
+  await page.evaluate(()=>window.scrollTo(0,2000)); await H.sleep(400);
+  await H.openNote(page,'Filler note 3'); await H.sleep(250);
+  T.eq(await page.evaluate(()=>getComputedStyle(document.getElementById('totop')).display),'none','it stays out of the way while a note is open');
+  await H.close(page);
+  T.eq(dev.errors,[],'no page errors');
+  console.log('\n'+T.pass+' passed, '+T.fail+' failed'); await b.close(); srv.close(); process.exit(0);
+ }catch(e){ console.log('THREW '+e.message.split('\n').slice(0,4).join(' | ')); process.exit(1); } })();

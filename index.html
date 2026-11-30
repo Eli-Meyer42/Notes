@@ -248,6 +248,11 @@
     width:58px;height:58px;border-radius:20px;border:none;background:var(--ink);color:var(--on-ink);display:grid;place-items:center;
     box-shadow:0 8px 18px -6px rgba(var(--shadow),.55);cursor:pointer;padding:0;}
   .fab svg{width:26px;height:26px;}
+  .totop{position:fixed;z-index:45;left:max(16px,calc(50% - 314px));bottom:calc(var(--navh) + 16px + env(safe-area-inset-bottom));
+    width:44px;height:44px;border-radius:15px;border:1px solid var(--line);background:var(--surface);color:var(--soft);
+    display:grid;place-items:center;box-shadow:0 6px 14px -8px rgba(var(--shadow),.5);cursor:pointer;padding:0;}
+  .totop svg{width:21px;height:21px;}
+  body[data-view="rules"] .totop,body.sheet-open .totop{display:none;}
   .fab.voice{width:46px;height:46px;border-radius:16px;right:max(22px,calc(50% - 308px));
     bottom:calc(var(--navh) + 86px + env(safe-area-inset-bottom));background:var(--surface);color:var(--ink);
     border:1px solid var(--line);box-shadow:0 6px 14px -8px rgba(var(--shadow),.5);}
@@ -389,6 +394,9 @@
 <button class="fab voice" id="fab-mic" aria-label="New dictated note">
   <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><rect x="7.2" y="2.5" width="5.6" height="9.5" rx="2.8"/><path d="M4.5 9.5a5.5 5.5 0 0011 0M10 15v2.5"/></svg>
 </button>
+<button class="totop" id="totop" aria-label="Back to the top" hidden>
+  <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 15.5V5m0 0L5.5 9.5M10 5l4.5 4.5"/></svg>
+</button>
 <button class="fab" id="fab" aria-label="New note">
   <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M10 4v12M4 10h12"/></svg>
 </button>
@@ -479,6 +487,10 @@
     <button class="btn" id="note-pin">Pin</button>
     <button class="btn" id="note-arch">Archive</button>
     <button class="btn" id="note-del">Delete</button>
+    <div class="row" style="margin-top:2px">
+      <button class="btn" id="menu-copy" style="flex:1">Copy</button>
+      <button class="btn" id="menu-share" style="flex:1" hidden>Share</button>
+    </div>
   </div>
 </div>
 
@@ -670,7 +682,7 @@
     <div class="stack" id="links"></div>
   </details>
 
-  <p class="buildstamp" id="build">Build 29</p>
+  <p class="buildstamp" id="build">Build 30</p>
 </div>
 
 <script src="https://www.gstatic.com/firebasejs/12.11.0/firebase-app-compat.js"></script>
@@ -683,7 +695,7 @@ const APP={
   title:   'Notes',               // shown in the header
   key:     'notes-v1',            // local storage key, unique per app
   dbPath:  'notes/main',          // Firebase branch, unique per app
-  build:   'Build 29 · 30 Nov 2026',
+  build:   'Build 30 · 30 Nov 2026',
   links:[                         // shown in settings
     {label:'Stored data',       url:'https://console.firebase.google.com/project/shopping-eb9b3/database/shopping-eb9b3-default-rtdb/data/~2Fnotes~2Fmain'},
     {label:'Firebase console',  url:'https://console.firebase.google.com/project/shopping-eb9b3/overview'},
@@ -1328,6 +1340,19 @@ $('new-discard').addEventListener('click',()=>{
 });
 $('new-cont').addEventListener('click',()=>{ const d=draftNotes().filter(n=>n.id!==cmpDraft)[0]; if(d) openComposer(false,d.id); });
 $('menu-cont').addEventListener('click',()=>{ const id=cur; closeSheets(); setTimeout(()=>openComposer(false,id),60); });
+$('menu-copy').addEventListener('click',async()=>{
+  const n=noteById(cur); if(!n) return;
+  try{ await navigator.clipboard.writeText(n.text); log('note-copy','copied'); closeSheets(); flash('Copied.'); }
+  catch(e){ flash('This browser would not let me copy it.'); }
+});
+$('menu-share').addEventListener('click',async()=>{
+  const n=noteById(cur); if(!n||!navigator.share) return;
+  const id=cur;
+  try{ await navigator.share({text:n.text}); log('note-share','shared'); closeSheets(); }
+  catch(e){ if(e&&e.name==='AbortError') return;                /* he changed his mind: say nothing */
+    try{ await navigator.clipboard.writeText(noteById(id).text); closeSheets(); flash('Sharing did not work, so it is copied instead.'); }
+    catch(_){ flash('Sharing did not work.'); } }
+});
 $('menu-ask').addEventListener('click',()=>{
   const n=noteById(cur); if(!n) return;
   const was=n.ask, why=n.askWhy;
@@ -1555,6 +1580,7 @@ function openMenu(id){
   $('menu-what').textContent=clip(n.text.replace(/\s+/g,' '),120);
   $('menu-cont').hidden=!isDraft(n); $('menu-open').textContent=isDraft(n)?'Open as a note':'Open';
   $('menu-ask').textContent=n.ask?'Decided':'Needs a decision';
+  $('menu-share').hidden=!navigator.share;
   show('sheet-menu');
 }
 $('menu-open').addEventListener('click',()=>{ const id=cur; closeSheets(); setTimeout(()=>openNote(id),60); });
@@ -2419,6 +2445,14 @@ function logView(){
   if(k===viewKey) return; viewKey=k;
   log('view','showing'+where()+' · '+plural(document.querySelectorAll('#main .note').length,'note','notes')+' drawn · '+prefs.layout);
 }
+/* a long list is a long way back: a quiet button once he is well down it */
+let topT=null;
+function topBtn(){
+  const el=$('totop'); if(!el) return;
+  el.hidden=!(scrollY>1200&&ui.view!=='rules');
+}
+addEventListener('scroll',()=>{ clearTimeout(topT); topT=setTimeout(topBtn,120); },{passive:true});
+$('totop').addEventListener('click',()=>{ window.scrollTo({top:0,behavior:'smooth'}); log('tap','back to the top'); setTimeout(topBtn,500); });
 let scT=null, scLast=0, scN=0;
 addEventListener('scroll',()=>{
   scN++; clearTimeout(scT);

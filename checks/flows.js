@@ -11,7 +11,7 @@ const {chromium,startServer,newDevice,T,H}=require('./harness');
     T.eq(await page.title(),'Notes','page title is Notes');
     T.eq(await page.evaluate(()=>Array.from(document.querySelectorAll('#tabs .tab')).map(t=>t.textContent.replace(/\d+$/,''))),['All','Unsorted','Idea','To-do','List','Link','Question','Thought'],'tabs: All, Unsorted, then the six starter types');
     T.ok((await page.textContent('#main')).includes('No notes yet'),'empty state invites a first note');
-    T.eq(await page.textContent('#build'),'Build 29 · 30 Nov 2026','build stamp shows');
+    T.eq(await page.textContent('#build'),'Build 30 · 30 Nov 2026','build stamp shows');
     T.eq(await page.evaluate(()=>liveRules().length),6,'six starter rules');
 
     T.section('Capture and rules');
@@ -271,7 +271,7 @@ const {chromium,startServer,newDevice,T,H}=require('./harness');
     await dl2.saveAs('/tmp/notes-log.txt');
     const logTxt=require('fs').readFileSync('/tmp/notes-log.txt','utf8');
     T.ok(/TAP\s+New note/.test(logTxt)&&/note-add\s+"idea build a notes app" → Idea · rule 1/.test(logTxt)&&/stamp\s+Idea · Rule 1/.test(logTxt),'log has the tap, the live stamp and the filing decision with its rule');
-    T.ok(/sheet\s+opened new/.test(logTxt)&&/view\s+showing/.test(logTxt)&&/typing\s+new-text/.test(logTxt)&&/says\s+Saved as Idea\./.test(logTxt)&&/app\s+opened · Build 29/.test(logTxt),'log has sheets, views, typing, messages and sessions');
+    T.ok(/sheet\s+opened new/.test(logTxt)&&/view\s+showing/.test(logTxt)&&/typing\s+new-text/.test(logTxt)&&/says\s+Saved as Idea\./.test(logTxt)&&/app\s+opened · Build 30/.test(logTxt),'log has sheets, views, typing, messages and sessions');
     T.ok(/#\d{6}  /.test(logTxt)&&/device: d[a-z0-9]{5} · /.test(logTxt)&&!/ERROR/.test(logTxt.split('-'.repeat(66))[1]),'entries are numbered, the device is named, and no ERROR entries were recorded');
     T.ok(await page.evaluate(async()=>{ flushLog(); const raw=await STORE.get(LOG_KEY); const n=actlog.length, b=logBase; const back=unpackLog(raw); return back.length===n&&logBase===b&&back[n-1].k===actlog[n-1].k; }),'the packed log on disk unpacks to the same entries');
     await H.close(page);

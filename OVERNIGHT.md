@@ -113,3 +113,10 @@ whole App notes note rides along with it.
   every element of the list, the open note and the settings sheet. Nothing came out low.
 - **Decision.** No switch in settings. Following the phone is what people expect, and a switch
   is one more thing to maintain. Easy to add later if he wants one.
+
+### 30 Nov — small additions of my own
+- **Copy** and **Share** in the press-and-hold menu. Share is hidden where the phone cannot
+  share, falls back to copying if it fails, and stays silent when he backs out of the share
+  sheet. (`checks/extras.js`)
+- **Back to the top**, bottom left, once the list is well scrolled. With 102 notes the way
+  back was a long flick.
