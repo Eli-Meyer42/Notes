@@ -147,3 +147,10 @@ changes are kept). The card says *changed*, and the open note gains a **Changed*
 shows what was written, lists each change with a Kept/Undone button, and offers **Keep it**
 or **Back to what I wrote**. Settling either way clears `was`, so the note stops asking.
 How often each change is kept or undone is counted in `notes-v1-rwuse`, on the device only.
+
+## Dark mode
+
+The palette is all CSS variables, so night mode is one `@media (prefers-color-scheme:dark)`
+block that swaps them, plus `--on-ink` for text sitting on an `--ink` block and darker
+versions of the diff and status colours. The phone's status bar follows through the
+`theme-color` meta tag. There is no switch: it follows the phone.

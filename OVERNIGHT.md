@@ -104,3 +104,12 @@ whole App notes note rides along with it.
   actually keeps. `checks/rewrite.js`, 32 checks.
 - **Decision.** Every rewrite is off by default, on existing rules and new ones. He asked to
   see samples before rules start changing his words, so nothing changes until he ticks a box.
+
+### 30 Nov — dark mode
+- The app had one palette. It is a phone app used in bed, so it now follows the phone's own
+  light/dark setting: one media block swapping the CSS variables, `--on-ink` for text on dark
+  blocks, darker diff and status colours, and the status bar colour following the page.
+- Checked both palettes by screenshot and by measuring text-against-background contrast on
+  every element of the list, the open note and the settings sheet. Nothing came out low.
+- **Decision.** No switch in settings. Following the phone is what people expect, and a switch
+  is one more thing to maintain. Easy to add later if he wants one.
