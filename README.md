@@ -120,6 +120,10 @@ A `split` item may carry `"partTypes": ["Journal", "", "Journal"]`, one per part
 
 A `label` item adds a label by `name`; with `"remove": true` it deletes that label (and takes it off every note), and with `"rename": "New name"` it renames it, folding it into an existing label of that name if there is one. A `file` or `edit` item may carry `"unlabels": ["Old"]` to take labels off one note.
 
+## Nothing lost
+
+A line of an original counts as still there when a live note holds it word for word, or — for a line of eight words or more — holds at least 85% of its words. Without that, editing one word inside a long one-paragraph note reads as the whole thing being lost.
+
 ## Drafts
 
 Leaving the writing box with words in it keeps them as a real note typed **Draft**, so a draft is in the list and syncs like anything else. Tapping that note (or **Continue draft**, in the box and in the press-and-hold menu) reopens the writing box on it. Saving re-files it by the rules and it stops being a draft; Discard trashes it, with an Undo.

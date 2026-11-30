@@ -627,7 +627,7 @@
     <div class="stack" id="links"></div>
   </details>
 
-  <p class="buildstamp" id="build">Build 23</p>
+  <p class="buildstamp" id="build">Build 24</p>
 </div>
 
 <script src="https://www.gstatic.com/firebasejs/12.11.0/firebase-app-compat.js"></script>
@@ -640,7 +640,7 @@ const APP={
   title:   'Notes',               // shown in the header
   key:     'notes-v1',            // local storage key, unique per app
   dbPath:  'notes/main',          // Firebase branch, unique per app
-  build:   'Build 23 · 30 Nov 2026',
+  build:   'Build 24 · 30 Nov 2026',
   links:[                         // shown in settings
     {label:'Stored data',       url:'https://console.firebase.google.com/project/shopping-eb9b3/database/shopping-eb9b3-default-rtdb/data/~2Fnotes~2Fmain'},
     {label:'Firebase console',  url:'https://console.firebase.google.com/project/shopping-eb9b3/overview'},
@@ -1702,12 +1702,23 @@ function freezeNow(){
    Combining and moving keep the words, so they pass. Anything that vanished shows up here. */
 const plainLine=t=>lc(t).replace(/^\s*(?:[-*\u2022]\s+)?(?:\[[ xX]?\]\s*)?/,'').replace(/\s+/g,' ').trim();
 let lostMap={};
+/* A line counts as still there when some note holds it word for word, or holds nearly all of
+   its words — editing a word or two inside a long paragraph is a change, not a loss. */
+function stillThere(k,hay,words){
+  if(hay.some(h=>h.includes(k))) return true;
+  const w=k.split(' ').filter(x=>x.length>2); if(w.length<8) return false;
+  let best=0;
+  words.forEach(set=>{ let hit=0; w.forEach(x=>{ if(set.has(x)) hit++; }); if(hit>best) best=hit; });
+  return best/w.length>=0.85;
+}
 function checkLost(){
-  const hay=data.notes.filter(n=>!n.trashed).map(n=>n.text.split('\n').map(plainLine).join(' '));
+  const live=data.notes.filter(n=>!n.trashed);
+  const hay=live.map(n=>n.text.split('\n').map(plainLine).join(' '));
+  const words=hay.map(h=>new Set(h.split(' ')));
   lostMap={};
   liveOrig().forEach(o=>{
     const skip=o.skip||[];
-    const miss=o.text.split('\n').filter(l=>{ const k=plainLine(l); return k.length>=3&&!skip.includes(k)&&!hay.some(h=>h.includes(k)); });
+    const miss=o.text.split('\n').filter(l=>{ const k=plainLine(l); return k.length>=3&&!skip.includes(k)&&!stillThere(k,hay,words); });
     if(miss.length) lostMap[o.id]=miss;
   });
   return liveOrig().filter(o=>lostMap[o.id]&&!o.ok).length;
