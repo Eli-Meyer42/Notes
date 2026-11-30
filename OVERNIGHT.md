@@ -12,7 +12,7 @@ then build the features already on the list plus small ideas of my own.
 - A commit after every finished piece of work.
 
 ## Next step
-Phase 3 continued: keep hunting bugs (voice, Keep import edge cases, suggestions, passphrase).
+Phase 5: more of my own small features, then SUMMARY.md.
 
 ## Plan
 1. **Understand** — read it all, write the map below.
@@ -25,8 +25,8 @@ Phase 3 continued: keep hunting bugs (voice, Keep import edge cases, suggestions
 - [x] Branch and progress file
 - [x] Phase 1 — code map
 - [x] Phase 2 — test sweep, bug list (sweep.js, 34 checks)
-- [ ] Phase 3 — fixes (3 done)
-- [ ] Phase 4 — clean-up
+- [x] Phase 3 — fixes (3 done, nothing else found yet)
+- [x] Phase 4 — clean-up (scan found no dead code; see note)
 - [ ] Phase 5 — features
 - [ ] SUMMARY.md
 
@@ -87,3 +87,20 @@ whole App notes note rides along with it.
   `#rule-del` ("not stable", then "not visible") while the app itself showed the button
   normally, in the right place, at the right size. Clicking it through the page works. Watched
   for it in every later run and it has not come back.
+
+### 30 Nov — Phase 2 part two, Phase 4, and the big feature
+- Added `checks/edges.js` (25 checks): Hebrew, emoji, an 8,000-character note, whitespace-only
+  input, tick boxes surviving a reload, links, names that clash only by case, a type deleted
+  while in use, 120 notes at once, and the All count with archived and trashed mixed in.
+  Everything passed; no bugs there.
+- Phase 4: a scan for functions, consts and ids that are never used again came back empty —
+  nothing dead to remove. The file is one page of markup, one of CSS and one of script, and
+  the duplication I could find was the kind that would cost clarity to merge. Left alone.
+- **Feature: rules that change a note, with both versions shown.** A rule can now drop the
+  opening words it matched, make the lines tick boxes, and tidy spacing and the first letter.
+  The note keeps what was actually written; the open note has a **Changed** line with each
+  change listed separately (Kept / Undone), plus **Keep it** and **Back to what I wrote**.
+  Every keep or undo is counted on the device so the app can later report which rewrites he
+  actually keeps. `checks/rewrite.js`, 32 checks.
+- **Decision.** Every rewrite is off by default, on existing rules and new ones. He asked to
+  see samples before rules start changing his words, so nothing changes until he ticks a box.

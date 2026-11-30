@@ -59,6 +59,7 @@
   .tab.ask .dot{background:#C98A14;}
   .tab.ask.on{border-top-color:#C98A14;}
   .note.ask .ncard{border-left:3px solid #C98A14;}
+  .rwdot{color:var(--accent);font-weight:600;}
 
   /* ---- notes ---- */
   .sec{font-size:13.5px;font-weight:600;color:var(--soft);margin:18px 3px 0;}
@@ -304,6 +305,14 @@
   .notebar .grp>summary::after{width:6px;height:6px;margin-right:2px;transform:rotate(225deg);margin-top:4px;}
   .notebar .grp[open]>summary::after{transform:rotate(45deg);margin-top:-3px;}
   .notebar .grp[open]{flex-basis:100%;order:-1;padding-bottom:12px;}
+  .chgwhat{margin:2px 0 4px;font-size:12.5px;color:var(--faint);}
+  .chgwas{margin:0 0 10px;font-size:14.5px;line-height:1.45;color:var(--soft);white-space:pre-wrap;
+    border-left:2px solid var(--line);padding-left:10px;max-height:28vh;overflow-y:auto;}
+  .chgrow{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 0;border-top:1px dotted var(--hair);}
+  .chgrow span{font-size:14.5px;}
+  .chgrow button{border:1px solid var(--line);background:var(--surface);border-radius:9px;padding:7px 12px;
+    font-size:13px;font-family:inherit;color:var(--soft);cursor:pointer;flex:none;}
+  .chgrow button.on{border-color:var(--accent);color:var(--accent);font-weight:600;}
   .menuwhat{margin:0 2px 12px;font-size:14.5px;color:var(--soft);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;}
   .note{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;}
   .notebar .actions{margin-top:0;}
@@ -421,7 +430,16 @@
         <p class="why"><span id="note-why"></span><button class="linkish" id="note-rerun">Re-run rules</button></p>
         <p class="why" id="note-orig" hidden><span id="note-orig-word"></span><button class="linkish" id="note-compare">Compare</button></p>
       </details>
-      <details class="grp" id="note-label-grp"><summary>Labels<span class="val" id="note-label-val"></span></summary>
+      <details class="grp" id="note-chg-grp" hidden><summary>Changed<span class="val" id="note-chg-val"></span></summary>
+      <p class="chgwhat">What you wrote:</p>
+      <p class="chgwas" id="note-chg-was"></p>
+      <div id="note-chg-list"></div>
+      <div class="stack" style="margin-top:10px">
+        <button class="btn" id="note-chg-undo">Back to what I wrote</button>
+        <button class="btn primary" id="note-chg-keep">Keep it</button>
+      </div>
+    </details>
+    <details class="grp" id="note-label-grp"><summary>Labels<span class="val" id="note-label-val"></span></summary>
         <div class="chips" id="note-labels"></div>
         <div class="row" id="note-newlabel-row" style="margin-top:8px" hidden>
           <input id="note-newlabel" placeholder="New label" maxlength="40" autocomplete="off">
@@ -502,6 +520,11 @@
   <div class="lab">Also add a label</div>
   <select id="rule-label" aria-label="Label"></select>
   <input id="rule-newlabel" style="margin-top:8px" placeholder="Name the new label" maxlength="40" autocomplete="off" hidden>
+  <div class="lab">And change the note</div>
+  <label class="check"><input type="checkbox" id="rule-rw-strip"><span>Drop the opening words it matched</span></label>
+  <label class="check"><input type="checkbox" id="rule-rw-ticks"><span>Make the lines tick boxes</span></label>
+  <label class="check"><input type="checkbox" id="rule-rw-tidy"><span>Tidy the spacing and the first letter</span></label>
+  <p class="hint">What you wrote is kept either way, and the note shows both so you can undo any of it.</p>
   <label class="check"><input type="checkbox" id="rule-pin"><span>Pin the note</span></label>
   <label class="check"><input type="checkbox" id="rule-on"><span>Rule is on</span></label>
   <p class="hint" id="rule-match"></p>
@@ -629,7 +652,7 @@
     <div class="stack" id="links"></div>
   </details>
 
-  <p class="buildstamp" id="build">Build 27</p>
+  <p class="buildstamp" id="build">Build 28</p>
 </div>
 
 <script src="https://www.gstatic.com/firebasejs/12.11.0/firebase-app-compat.js"></script>
@@ -642,7 +665,7 @@ const APP={
   title:   'Notes',               // shown in the header
   key:     'notes-v1',            // local storage key, unique per app
   dbPath:  'notes/main',          // Firebase branch, unique per app
-  build:   'Build 27 · 30 Nov 2026',
+  build:   'Build 28 · 30 Nov 2026',
   links:[                         // shown in settings
     {label:'Stored data',       url:'https://console.firebase.google.com/project/shopping-eb9b3/database/shopping-eb9b3-default-rtdb/data/~2Fnotes~2Fmain'},
     {label:'Firebase console',  url:'https://console.firebase.google.com/project/shopping-eb9b3/overview'},
@@ -774,6 +797,14 @@ function classify(text){
   }
   return null;
 }
+function applyRewrite(n,c){
+  const ids=ruleChanges(c&&c.rule);
+  if(!ids.length) return;
+  const was=n.text, out=rewriteWith(was,ids,c.rule);
+  if(out===was) return;
+  n.was=was; n.chg=ids.slice(); n.text=out;
+  log('note-rewrite',c.rule?'rule '+c.n+': '+ids.join(', '):ids.join(', '));
+}
 function fileByRule(n,c){
   if(!c){ n.type=''; n.typeBy=''; n.rule=''; return; }
   n.type=c.type.id; n.typeBy='rule'; n.rule=c.rule.id;
@@ -788,6 +819,54 @@ const ruleText=r=>(r.cond==='link'||r.cond==='checklist')?CONDS[r.cond]:CONDS[r.
 const parseWords=s=>{ const seen={}; return String(s).split(',').map(w=>w.trim()).filter(w=>{ const k=lc(w); if(!w||seen[k]) return false; seen[k]=1; return true; }); };
 /* Notes the rules may still file: no type, and not put there by hand. */
 const unsortedPool=()=>data.notes.filter(n=>!n.trashed&&!typeOf(n)&&n.typeBy!=='hand');
+
+/* ---------- rewriting a note ----------
+   A rule can tidy what gets saved as well as file it. Every change is small, named, and
+   undoable one at a time: the note keeps what was actually written in `was`, and `chg`
+   lists the changes that are currently kept. Nothing here is on until a rule turns it on. */
+const CHANGES=[
+  {id:'strip', name:'Dropped the opening words'},
+  {id:'ticks', name:'Made the lines tick boxes'},
+  {id:'tidy',  name:'Tidied the spacing and the first letter'}
+];
+const changeName=id=>(CHANGES.find(c=>c.id===id)||{name:id}).name;
+function stripOpener(text,words){
+  for(const w of (words||[])){
+    const re=new RegExp('^\\s*'+w.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'\\b[\\s,.:;\\-–—]*','i');
+    if(re.test(text)) return text.replace(re,'');
+  }
+  return text;
+}
+function tickLines(text){
+  const lines=text.split('\n');
+  const body=lines.filter(l=>l.trim());
+  if(body.length<2) return text;
+  const firstIsTitle=lines[0].trim()&&lines[0].trim().length<60&&!LIST_RE.test(lines[0]);
+  return lines.map((l,i)=>{
+    if(!l.trim()||(i===0&&firstIsTitle)) return l;
+    if(parseCheck(l)) return l;
+    return '- [ ] '+l.replace(/^\s*[-*•]\s+/,'').replace(/^\s*\d{1,3}[.)]\s+/,'').trim();
+  }).join('\n');
+}
+function tidyText(text){
+  let t=text.split('\n').map(l=>l.replace(/[ \t]+$/,'')).join('\n').replace(/\n{3,}/g,'\n\n').trim();
+  if(t&&/[a-z]/.test(t[0])) t=t[0].toUpperCase()+t.slice(1);
+  return t;
+}
+/* build the text from what he wrote plus whichever changes are kept */
+function rewriteWith(was,keep,rule){
+  let t=was;
+  if(keep.includes('strip')&&rule) t=stripOpener(t,rule.words);
+  if(keep.includes('ticks')) t=tickLines(t);
+  if(keep.includes('tidy')) t=tidyText(t);
+  return t.trim()||was.trim();
+}
+function ruleChanges(r){ return CHANGES.map(c=>c.id).filter(id=>r&&r.rw&&r.rw.indexOf(id)>=0&&(id!=='strip'||r.cond==='starts')); }
+const changeTally=()=>{ try{ return JSON.parse(localStorage.getItem(APP.key+'-rwuse')||'{}')||{}; }catch(e){ return {}; } };
+function tallyChange(id,kept){                 /* how often each change is kept, to report later */
+  const t=changeTally(), k=id+(kept?'.kept':'.undone');
+  t[k]=(t[k]||0)+1; try{ localStorage.setItem(APP.key+'-rwuse',JSON.stringify(t)); }catch(e){}
+}
 
 /* ---------- App notes: one running note about the app itself ----------
    Say "note ..." the way you do in the Shopping app and it is added to one note
@@ -817,9 +896,9 @@ function addToAppNote(text,src){
 function addNote(text,src,handType){
   const now=Date.now();
   const n={id:uid('n'),text:text,type:'',typeBy:'',rule:'',labels:[],pinned:false,archived:false,trashed:false,
-           ask:false,askWhy:'',created:now,updated:now,src:src==='voice'?'voice':'typed'};
+           ask:false,askWhy:'',was:'',chg:[],created:now,updated:now,src:src==='voice'?'voice':'typed'};
   if(handType!=null&&typeById(handType)){ n.type=handType; n.typeBy='hand'; }
-  else fileByRule(n,classify(text));
+  else{ const c=classify(text); fileByRule(n,c); applyRewrite(n,c); }
   data.notes.push(n);
   return n;
 }
@@ -935,9 +1014,9 @@ function bodyHTML(n){
 function cardHTML(n){
   const t=typeOf(n);
   const tags=n.labels.map(labelById).filter(Boolean).map(l=>'<span class="tag">'+esc(l.name)+'</span>').join('');
-  return '<article class="note'+(t?'':' unsorted')+(n.ask?' ask':'')+(n.pinned?' pinned':'')+'" data-id="'+esc(n.id)+'" tabindex="0"'+(t?' style="--tc:'+t.color+'"':'')+'>'+
+  return '<article class="note'+(t?'':' unsorted')+(n.ask?' ask':'')+(n.was?' rw':'')+(n.pinned?' pinned':'')+'" data-id="'+esc(n.id)+'" tabindex="0"'+(t?' style="--tc:'+t.color+'"':'')+'>'+
     '<div class="ntab'+(t?' tint':'')+'">'+esc(t?t.name:'Unsorted')+'</div>'+
-    '<div class="ncard">'+(n.pinned?PIN_SVG:'')+bodyHTML(n)+(tags?'<div class="nlabels">'+tags+'</div>':'')+'<div class="ndate">'+dayText(n.created)+(prefs.sort==='edit'&&n.updated>n.created+60000?' · edited '+dayText(n.updated):'')+'</div></div></article>';
+    '<div class="ncard">'+(n.pinned?PIN_SVG:'')+bodyHTML(n)+(tags?'<div class="nlabels">'+tags+'</div>':'')+'<div class="ndate">'+(n.was?'<span class="rwdot">changed</span> · ':'')+dayText(n.created)+(prefs.sort==='edit'&&n.updated>n.created+60000?' · edited '+dayText(n.updated):'')+'</div></div></article>';
 }
 let lastCols=0;
 function colCount(){ const w=Math.min(window.innerWidth,660); return (prefs.layout==='list'||w<340)?1:(w<600?2:3); }
@@ -1298,7 +1377,7 @@ function openNote(id){
   log('note-open','"'+clip(n.text,40)+'" · '+typeName(n)+' · '+whyText(n)+' · '+n.text.length+' chars'+(n.pinned?' · pinned':'')+(n.archived?' · archived':'')+(n.trashed?' · in trash':''));
   cur=id; curOpenText=n.text; $('note-text').value=n.text;
   $('note-newlabel-row').hidden=true; $('note-newlabel').value='';
-  $('note-type-grp').open=false; $('note-label-grp').open=false;
+  $('note-type-grp').open=false; $('note-label-grp').open=false; $('note-chg-grp').open=false;
   disarm(); show('sheet-note'); fillNote(true); $('sheet-note').scrollTop=0;
 }
 function whyText(n){
@@ -1325,6 +1404,16 @@ function fillNote(first){
   $('note-types').innerHTML=pickHTML('note-type','','Unsorted',eff==='','uns')+
     liveTypes().map(t=>pickHTML('note-type',t.id,t.name,eff===t.id,'',t.color)).join('');
   $('note-why').textContent=whyText(n);
+  const chgBox=$('note-chg-grp');
+  chgBox.hidden=!n.was;
+  if(n.was){
+    const kept=n.chg||[], r=ruleOf(n);
+    const offered=CHANGES.filter(c=>kept.includes(c.id)||rewriteWith(n.was,kept.concat([c.id]),r)!==n.text);
+    $('note-chg-val').textContent=kept.length?plural(kept.length,'change','changes')+' kept':'back to yours';
+    $('note-chg-was').textContent=n.was;
+    $('note-chg-list').innerHTML=offered.map(c=>'<div class="chgrow"><span>'+esc(c.name)+'</span>'+
+      '<button data-act="chg" data-id="'+c.id+'" class="'+(kept.includes(c.id)?'on':'')+'">'+(kept.includes(c.id)?'Kept':'Undone')+'</button></div>').join('');
+  }
   $('note-type-val').textContent=typeName(n); { const ls=liveLabels().filter(l=>n.labels.includes(l.id)).map(l=>l.name); $('note-label-val').textContent=ls.length?ls.join(', '):'none'; }
   $('note-labels').innerHTML=liveLabels().map(l=>pickHTML('note-label',l.id,l.name,n.labels.includes(l.id),'lbl')).join('')+
     '<button class="chip add" data-act="note-label-new">New label</button>';
@@ -1354,6 +1443,31 @@ function flagNote(id,patch,msg){
   Object.assign(n,patch,{updated:Date.now()}); save(); draw(); log('note-move',msg);   /* the list has to change there and then, whichever screen asked */
   flash(msg,'Undo',()=>{ const m=noteById(id); if(!m) return; Object.assign(m,before,{updated:Date.now()}); save(); draw(); });
 }
+const ruleOf=n=>(n&&n.rule)?data.rules.find(r=>r.id===n.rule&&!r.del)||null:null;
+function setChange(id){                       /* keep or undo one change on its own */
+  const n=noteById(cur); if(!n||!n.was) return;
+  commitNoteText();
+  const kept=(n.chg||[]).slice(), i=kept.indexOf(id), now=!(i>=0);
+  if(i>=0) kept.splice(i,1); else kept.push(id);
+  n.chg=CHANGES.map(c=>c.id).filter(x=>kept.includes(x));
+  n.text=rewriteWith(n.was,n.chg,ruleOf(n)); n.updated=Date.now();
+  $('note-text').value=n.text; curOpenText=n.text;
+  tallyChange(id,now); log('note-rewrite',(now?'kept ':'undid ')+id);
+  save(); fillNote(false); draw();
+}
+function settleChanges(keepAll){              /* stop asking about this one */
+  const n=noteById(cur); if(!n||!n.was) return;
+  commitNoteText();
+  (n.chg||[]).forEach(id=>tallyChange(id,keepAll));
+  if(!keepAll){ n.text=n.was.trim(); n.chg=[]; }
+  n.was=''; n.updated=Date.now();
+  $('note-text').value=n.text; curOpenText=n.text;
+  log('note-rewrite',keepAll?'kept the changes':'back to what he wrote');
+  save(); fillNote(false); draw();
+  flash(keepAll?'Kept.':'Back to what you wrote.');
+}
+$('note-chg-keep').addEventListener('click',()=>settleChanges(true));
+$('note-chg-undo').addEventListener('click',()=>settleChanges(false));
 function clearAsk(n){ if(n&&n.ask){ n.ask=false; n.askWhy=''; } }
 function setNoteType(id){
   const n=noteById(cur); if(!n||n.trashed) return;
@@ -1464,12 +1578,14 @@ function openRule(id){
   fillSelect($('rule-label'),[['','No label']].concat(liveLabels().map(l=>[l.id,l.name])).concat([['+','New label…']]),r&&labelById(r.label)?r.label:'');
   $('rule-newtype').value=''; $('rule-newlabel').value='';
   $('rule-pin').checked=!!(r&&r.pin); $('rule-on').checked=r?r.on:true;
+  CHANGES.forEach(c=>{ $('rule-rw-'+c.id).checked=!!(r&&r.rw&&r.rw.indexOf(c.id)>=0); });
   $('rule-del').hidden=!r;
   ruleFormSync(); show('sheet-rule'); $('sheet-rule').scrollTop=0;
 }
 function ruleFormSync(){
   const c=$('rule-cond').value, needsWords=c==='starts'||c==='contains';
   $('rule-words-wrap').hidden=!needsWords;
+  $('rule-rw-strip').closest('.check').hidden=c!=='starts';
   $('rule-newtype').hidden=$('rule-type').value!=='+';
   $('rule-newlabel').hidden=$('rule-label').value!=='+';
   const probe={cond:c,words:parseWords($('rule-words').value)};
@@ -1485,7 +1601,8 @@ function saveRule(){
   if(label==='+'){ const nm=$('rule-newlabel').value.trim(); if(!nm){ flash('Name the new label.'); $('rule-newlabel').focus(); return; } label=addLabel(nm).id; }
   let r=editRule?data.rules.find(x=>x.id===editRule):null; const isNew=!r;
   if(!r){ r={id:uid('r'),pos:nextPos(data.rules),del:false}; data.rules.push(r); }
-  Object.assign(r,{cond:cond,words:needsWords?words:[],type:type,label:label,pin:$('rule-pin').checked,on:$('rule-on').checked,u:Date.now()});
+  const rw=CHANGES.map(c=>c.id).filter(id=>$('rule-rw-'+id).checked);
+  Object.assign(r,{cond:cond,words:needsWords?words:[],type:type,label:label,pin:$('rule-pin').checked,on:$('rule-on').checked,rw:rw,u:Date.now()});
   save(); closeSheets(); draw();
   log(isNew?'rule-add':'rule-edit',ruleText(r)+' -> '+(typeById(type)?typeById(type).name:'?'));
   const hits=r.on?unsortedPool().filter(n=>{ const c=classify(n.text); return c&&c.rule.id===r.id; }).length:0;
@@ -1608,6 +1725,7 @@ function act(a,id,el){
     case 'new-type': cmpHand=id==='auto'?null:id; drawComposer(); break;
     case 'note-type': setNoteType(id); $('note-type-grp').open=false; break;        // picked: fold it away again, like a drop-down
     case 'note-label': toggleNoteLabel(id); break;
+    case 'chg': setChange(id); break;
     case 'note-label-new': $('note-newlabel-row').hidden=false; $('note-newlabel').focus(); break;
     case 'sort': prefs.sort=prefs.sort==='new'?'old':prefs.sort==='old'?'edit':'new'; savePrefs(); log('setting','order: '+SORT_WORD[prefs.sort]); window.scrollTo(0,0); draw(); break;
     case 'freeze': freezeNow(); break;
@@ -2439,12 +2557,14 @@ function normalize(d){
       type:n.type?String(n.type):'',typeBy:(n.typeBy==='rule'||n.typeBy==='hand')?n.typeBy:'',rule:n.rule?String(n.rule):'',
       labels:arr(n.labels).map(String),pinned:!!n.pinned,archived:!!n.archived,trashed:!!n.trashed,
       ask:!!n.ask,askWhy:n.askWhy==null?'':String(n.askWhy).slice(0,200),
+      was:n.was==null?'':String(n.was),chg:arr(n.chg).map(String),
       created:+n.created||0,updated:+n.updated||0,src:n.src==='voice'?'voice':'typed'})),
     types:arr(d.types).filter(t=>t&&t.id).map(t=>({id:String(t.id),name:String(t.name||'Type'),
       color:HEX.test(t.color)?t.color:COLORS[5],pos:+t.pos||0,del:!!t.del,u:+t.u||0})),
     rules:arr(d.rules).filter(r=>r&&r.id).map(r=>({id:String(r.id),
       cond:Object.prototype.hasOwnProperty.call(CONDS,r.cond)?r.cond:'starts',words:arr(r.words).map(String).filter(Boolean),
       type:r.type?String(r.type):'',label:r.label?String(r.label):'',pin:!!r.pin,on:r.on!==false,
+      rw:arr(r.rw).map(String).filter(x=>CHANGES.some(c=>c.id===x)),
       pos:+r.pos||0,del:!!r.del,u:+r.u||0})),
     labels:arr(d.labels).filter(l=>l&&l.id).map(l=>({id:String(l.id),name:String(l.name||'Label'),del:!!l.del,u:+l.u||0})),
     originals:arr(d.originals).filter(o=>o&&o.id).map(o=>({id:String(o.id),text:o.text==null?'':String(o.text),labels:arr(o.labels).map(String),

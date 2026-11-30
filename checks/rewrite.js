@@ -1,0 +1,81 @@
+// A rule that changes the note, and the panel that shows both versions.
+const {chromium,startServer,newDevice,makeCloud,T,H}=require('./harness');
+(async()=>{ try{ const srv=await startServer(); const b=await chromium.launch({executablePath:'/usr/bin/google-chrome'});
+  const dev=await newDevice(b,{cloud:makeCloud(),context:{viewport:{width:384,height:832}}}), page=dev.page; page.__folded=true;
+  const text=t=>page.evaluate(x=>{ const n=data.notes.find(m=>(m.was||m.text).includes(x)); return n?n.text:null; },t);
+  const note=t=>page.evaluate(x=>{ const n=data.notes.find(m=>(m.was||m.text).includes(x)); return n?{text:n.text,was:n.was,chg:n.chg,type:typeName(n)}:null; },t);
+  await H.open(page);
+
+  T.section('A rule with no changes ticked leaves the words alone');
+  await page.evaluate(()=>{ data.rules.unshift({id:'r-app',cond:'starts',words:['game notes'],type:addType('Idea').id,label:'',pin:false,on:true,rw:[],pos:-5,del:false,u:Date.now()}); save(); });
+  await H.addNote(page,'game notes: the nudge button is buggy\nthe cards should glow');
+  T.eq((await note('nudge')).was,'','nothing is marked as changed');
+  T.ok((await text('nudge')).startsWith('game notes:'),'and the opener is still there');
+
+  T.section('Turning the changes on');
+  await page.evaluate(()=>{ const r=data.rules.find(x=>x.id==='r-app'); r.rw=['strip','ticks','tidy']; r.u=Date.now(); save(); });
+  await H.addNote(page,'game notes: the dice roll feels unfair\nthe cards should glow\n\n\nand the timer drifts   ');
+  const n=await note('dice roll');
+  T.eq(n.type,'Idea','the rule still files it');
+  T.ok(!/game notes/i.test(n.text),'the opener is dropped');
+  T.ok(/^- \[ \] /m.test(n.text),'the lines become tick boxes');
+  T.ok(!/\n\n\n/.test(n.text)&&!/ +$/m.test(n.text),'the spacing is tidied');
+  T.ok(n.was.startsWith('game notes:'),'and what he wrote is kept whole');
+  T.eq(n.chg,['strip','ticks','tidy'],'with the three changes recorded');
+  T.ok(await page.evaluate(()=>!!document.querySelector('#main .note.rw .rwdot')),'the card says it was changed');
+
+  T.section('The panel');
+  await page.click('#main .note.rw .ncard'); await page.waitForSelector('#sheet-note.on'); await H.sleep(300);
+  T.ok(!(await page.evaluate(()=>document.getElementById('note-chg-grp').hidden)),'the open note offers a Changed line');
+  T.eq(await page.textContent('#note-chg-val'),'3 changes kept','which says how many changes are kept');
+  await page.click('#note-chg-grp>summary'); await H.sleep(200);
+  T.ok((await page.textContent('#note-chg-was')).startsWith('game notes:'),'opening it shows what he wrote');
+  T.eq(await page.evaluate(()=>Array.from(document.querySelectorAll('#note-chg-list .chgrow span')).map(e=>e.textContent)),
+       ['Dropped the opening words','Made the lines tick boxes','Tidied the spacing and the first letter'],'and names each change');
+
+  T.section('Undoing one change at a time');
+  await page.click('#note-chg-list [data-id="ticks"]'); await H.sleep(300);
+  const m=await note('dice roll');
+  T.ok(!/- \[ \]/.test(m.text),'the tick boxes go');
+  T.ok(!/game notes/i.test(m.text),'the dropped opener stays dropped');
+  T.eq(m.chg,['strip','tidy'],'and the note remembers which two are kept');
+  T.eq(await page.inputValue('#note-text'),m.text,'the text in front of him updates too');
+  await page.click('#note-chg-list [data-id="ticks"]'); await H.sleep(300);
+  T.ok(/- \[ \]/.test((await note('dice roll')).text),'tapping again puts them back');
+  await page.click('#note-chg-list [data-id="strip"]'); await H.sleep(300);
+  T.ok(/^game notes/i.test((await note('dice roll')).text),'and the opener can come back on its own');
+
+  T.section('Keep it, or back to what I wrote');
+  await page.click('#note-chg-keep'); await H.sleep(350);
+  T.eq((await note('dice roll')).was,'','Keep it settles the note and puts the panel away');
+  T.ok(await page.evaluate(()=>document.getElementById('note-chg-grp').hidden),'the Changed line is gone');
+  await H.close(page); await H.sleep(200);
+  await H.addNote(page,'game notes: one more thing to fix\nand another');
+  await page.click('#main .note.rw .ncard'); await page.waitForSelector('#sheet-note.on'); await H.sleep(300);
+  await page.click('#note-chg-grp>summary'); await page.click('#note-chg-undo'); await H.sleep(350);
+  const u=await note('one more thing');
+  T.ok(u.text.startsWith('game notes:'),'Back to what I wrote restores every word');
+  T.eq(u.was,'','and the note is settled too');
+  T.eq(await H.toast(page),'Back to what you wrote.','with a plain message');
+  await H.close(page);
+
+  T.section('It is remembered, and it travels');
+  T.ok(await page.evaluate(()=>{ const t=JSON.parse(localStorage.getItem('notes-v1-rwuse')||'{}'); return (t['ticks.undone']||0)>0&&(t['strip.undone']||0)>0; }),'how often each change is kept or undone is counted on the device');
+  T.ok(await page.evaluate(()=>!JSON.stringify(snap()).includes('rwuse')),'that tally stays on the device');
+  await page.reload(); await H.open(page);
+  await H.addNote(page,'game notes: after a reload\nstill working');
+  T.ok((await note('after a reload')).was.startsWith('game notes:'),'a rewrite still happens after a reload');
+  T.ok(await page.evaluate(()=>JSON.stringify(snap()).includes('"was"')),'and what he wrote syncs with the note');
+
+  T.section('The rule editor');
+  await page.click('#nav button[data-id="rules"]'); await H.sleep(350);
+  await page.click('.rules li.rule:first-of-type [data-act="edit-rule"]'); await page.waitForSelector('#sheet-rule.on'); await H.sleep(250);
+  T.eq(await page.evaluate(()=>['strip','ticks','tidy'].map(id=>document.getElementById('rule-rw-'+id).checked)),[true,true,true],'the rule shows which changes it makes');
+  await page.uncheck('#rule-rw-ticks'); await page.click('#rule-save'); await H.sleep(400);
+  T.eq(await page.evaluate(()=>data.rules.find(r=>r.id==='r-app').rw),['strip','tidy'],'and they can be turned off');
+  await page.click('#nav button[data-id="notes"]'); await H.sleep(300);
+  await H.addNote(page,'game notes: no more boxes\nplease');
+  T.ok(!/- \[ \]/.test((await note('no more boxes')).text),'the next note has no tick boxes');
+  T.eq(dev.errors,[],'no page errors');
+  console.log('\n'+T.pass+' passed, '+T.fail+' failed'); await b.close(); srv.close(); process.exit(0);
+ }catch(e){ console.log('THREW '+e.message.split('\n').slice(0,4).join(' | ')); process.exit(1); } })();

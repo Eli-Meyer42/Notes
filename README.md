@@ -135,3 +135,15 @@ A note can carry `ask` (and `askWhy`). Those notes get a **To decide** tab besid
 ## App notes
 
 Saying or typing a note that opens with **note** (spoken, also **no**, **know** or **now**, which dictation often hears instead, when at least three words follow) (and optionally closes with **end note**) does not make a new note: the words after the opener are added, with the day in front, to one running note typed **App notes**, which is pinned. Its whole text goes out with every log send as `appNotes`, so it always reaches Claude with the activity log. Picking a type by hand in the writing box turns this off for that note.
+
+## Rules that change a note
+
+A rule can tidy what gets saved as well as file it. Each option is separate, and off unless
+the rule turns it on: **drop the opening words it matched** (only for a "starts with" rule),
+**make the lines tick boxes**, **tidy the spacing and the first letter**.
+
+When a rule changes a note, the note keeps `was` (exactly what was written) and `chg` (which
+changes are kept). The card says *changed*, and the open note gains a **Changed** line: it
+shows what was written, lists each change with a Kept/Undone button, and offers **Keep it**
+or **Back to what I wrote**. Settling either way clears `was`, so the note stops asking.
+How often each change is kept or undone is counted in `notes-v1-rwuse`, on the device only.
