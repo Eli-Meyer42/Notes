@@ -831,12 +831,17 @@ function classify(text){
   return null;
 }
 function applyRewrite(n,c){
-  const ids=ruleChanges(c&&c.rule);
-  if(!ids.length) return;
-  const was=n.text, out=rewriteWith(was,ids,c.rule);
+  const was=n.text, kept=[];
+  /* keep only the changes that actually did something to this note, so the list he reviews
+     never offers to undo something that had no effect */
+  ruleChanges(c&&c.rule).forEach(id=>{
+    if(rewriteWith(was,kept.concat([id]),c.rule)!==rewriteWith(was,kept,c.rule)) kept.push(id);
+  });
+  if(!kept.length) return;
+  const out=rewriteWith(was,kept,c.rule);
   if(out===was) return;
-  n.was=was; n.chg=ids.slice(); n.text=out;
-  log('note-rewrite',c.rule?'rule '+c.n+': '+ids.join(', '):ids.join(', '));
+  n.was=was; n.chg=kept; n.text=out;
+  log('note-rewrite',(c&&c.rule?'rule '+c.n+': ':'')+kept.join(', '));
 }
 function fileByRule(n,c){
   if(!c){ n.type=''; n.typeBy=''; n.rule=''; return; }
