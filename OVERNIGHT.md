@@ -12,7 +12,7 @@ then build the features already on the list plus small ideas of my own.
 - A commit after every finished piece of work.
 
 ## Next step
-Phase 5: more of my own small features, then SUMMARY.md.
+SUMMARY.md is written and the branch is pushed. Looping: more testing and polish until he is back.
 
 ## Plan
 1. **Understand** — read it all, write the map below.
@@ -27,8 +27,8 @@ Phase 5: more of my own small features, then SUMMARY.md.
 - [x] Phase 2 — test sweep, bug list (sweep.js, 34 checks)
 - [x] Phase 3 — fixes (3 done, nothing else found yet)
 - [x] Phase 4 — clean-up (scan found no dead code; see note)
-- [ ] Phase 5 — features
-- [ ] SUMMARY.md
+- [x] Phase 5 — features (his list, plus dark mode, copy, share, back to top, Changed tab)
+- [x] SUMMARY.md and PROPOSALS.md
 
 ## How the app works (the map)
 
