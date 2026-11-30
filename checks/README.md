@@ -1,0 +1,29 @@
+# Checks
+
+Playwright tests for the app. They run against a local copy of `index.html`, never against
+the live site, the real Firebase project or anyone's notes.
+
+    cd checks && node flows.js        # one file at a time
+    node static.js ../index.html      # parses the script, checks every id and data-act
+
+`harness.js` serves the folder, opens a fake phone (384×832 by default), and stands in for
+Firebase, Google Fonts, the speech recogniser and the GitHub API, so nothing leaves the machine.
+
+| file | what it covers |
+|---|---|
+| static.js | the script parses, CSS braces balance, every `$('id')` exists, every `data-act` is handled, no absolute paths |
+| flows.js | the main journeys: writing, filing, tabs, editing, archive, trash, settings |
+| sweep.js | counts, sorting, search, trash, rules, types, labels, offline, installability, three phone widths |
+| sync.js | two devices, merging, tombstones, the passphrase |
+| share.js | the copy sent to Claude and the suggestions that come back |
+| orig.js | originals, comparison, the nothing-lost check |
+| keep.js | the Google Keep import |
+| ghsend.js | shipping the activity log |
+| ai.js | the AI key: storage, the one request, the plain-words errors |
+| set.js / set384.js | the settings sheet, at 384px too |
+| menu.js | press and hold |
+| notesheet.js | the open note |
+| draft.js | drafts |
+| decide.js | the To decide pile |
+| labels.js | renaming and deleting labels from a suggestion |
+| appnote.js | the running App notes note |

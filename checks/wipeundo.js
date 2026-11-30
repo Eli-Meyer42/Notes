@@ -1,0 +1,13 @@
+const {chromium,startServer,newDevice,makeCloud,T,H}=require('./harness');
+(async()=>{ try{ const srv=await startServer(); const b=await chromium.launch({executablePath:'/usr/bin/google-chrome'});
+  const cloud=makeCloud(), A=await newDevice(b,{cloud}), B=await newDevice(b,{cloud}), a=A.page, c=B.page;
+  await H.open(a); await H.pass(a,'correct horse battery'); await H.addNote(a,'alpha note'); await H.addNote(a,'beta note'); await H.sleep(1500);
+  await H.open(c); await H.pass(c,'correct horse battery'); await c.waitForFunction(()=>data.notes.length===2,null,{timeout:8000});
+  await a.click('#gear'); await H.waitSheet(a,'sheet-set'); await a.click('#wipe'); await a.click('#wipe'); await H.sleep(2000);
+  T.eq(await c.evaluate(()=>data.notes.length),0,'the wipe reaches the other device');
+  await a.click('#foot-act'); await H.sleep(2500);
+  T.eq(await c.evaluate(()=>data.notes.map(n=>n.text).sort()),['alpha note','beta note'],'Undo of the wipe reaches the other device too');
+  T.eq(await a.evaluate(()=>[liveRules().length,data.types.filter(t=>!t.del).length]),await c.evaluate(()=>[liveRules().length,data.types.filter(t=>!t.del).length]),'rules and types agree on both');
+  T.ok((await a.evaluate(()=>liveRules().length))>0,'and the rules are back');
+  console.log('\n'+T.pass+' passed, '+T.fail+' failed'); await b.close(); srv.close(); process.exit(0);
+ }catch(e){ console.log('THREW '+e.message.split('\n').slice(0,3).join(' | ')); process.exit(1); } })();

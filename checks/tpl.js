@@ -1,0 +1,17 @@
+const {chromium,startServer,newDevice,T,H}=require('./harness');
+(async()=>{ try{ const srv=await startServer(); const b=await chromium.launch({executablePath:'/usr/bin/google-chrome'});
+  const dev=await newDevice(b), page=dev.page, puts=[];
+  await dev.ctx.route('https://api.github.com/**',r=>{ if(r.request().method()==='PUT'){ puts.push(r.request().url()); return r.fulfill({status:201,contentType:'application/json',body:'{}'}); } r.fulfill({status:404,body:'{}'}); });
+  await page.goto('http://localhost:8765/Tpl/'); console.log('loaded');
+  await page.waitForFunction(()=>document.getElementById('build').textContent.indexOf('Nov')>0,null,{timeout:8000}); console.log('built');
+  await page.evaluate(()=>localStorage.setItem('shop-gh-1','tok')); await page.reload(); await page.waitForFunction(()=>ghTok==='tok',null,{timeout:8000});
+  await page.click('#gear'); await page.waitForSelector('#sheet-set.on',{timeout:5000});
+  T.ok((await page.textContent('#ghstate')).startsWith('Sending to Eli-Meyer42/shopping-logs'),'template picks up the shared token');
+  await page.click('#send-log'); await page.waitForFunction(()=>ghMeta.n>0,null,{timeout:8000});
+  T.ok(/contents\/app\/logs\/d[a-z0-9]{5}\/b000\/n000000000\.json$/.test(puts[0]),'and sends under <app>/logs/<device>/',puts[0]);
+  T.ok(await page.evaluate(()=>actlog.some(e=>e.k==='TAP')&&actlog.some(e=>e.k==='app')&&actlog.some(e=>e.k==='send')),'taps, sessions and sends are logged');
+  const sw=await page.evaluate(async()=>(await navigator.serviceWorker.ready).scope); T.ok(sw.endsWith('/Tpl/'),'service worker registers under the subfolder');
+  const man=await page.evaluate(async()=>(await (await fetch('manifest.webmanifest')).json()).start_url); T.eq(man,'./','manifest start address is relative');
+  T.eq(dev.errors,[],'zero page errors');
+  console.log(T.pass+' passed, '+T.fail+' failed'); await b.close(); srv.close(); process.exit(0);
+ }catch(e){ console.log('THREW '+e.message.split('\n')[0]); process.exit(1); } })();
