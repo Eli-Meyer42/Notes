@@ -12,7 +12,7 @@ then build the features already on the list plus small ideas of my own.
 - A commit after every finished piece of work.
 
 ## Next step
-Phase 5 complete — SUMMARY.md written. Looping: more testing and polish.
+Phase 3 continued: keep hunting bugs (voice, Keep import edge cases, suggestions, passphrase).
 
 ## Plan
 1. **Understand** — read it all, write the map below.
@@ -24,11 +24,11 @@ Phase 5 complete — SUMMARY.md written. Looping: more testing and polish.
 ## Checklist
 - [x] Branch and progress file
 - [x] Phase 1 — code map
-- [x] Phase 2 — test sweep, bug list
-- [x] Phase 3 — fixes
-- [x] Phase 4 — clean-up
-- [x] Phase 5 — features
-- [x] SUMMARY.md
+- [x] Phase 2 — test sweep, bug list (sweep.js, 34 checks)
+- [ ] Phase 3 — fixes (3 done)
+- [ ] Phase 4 — clean-up
+- [ ] Phase 5 — features
+- [ ] SUMMARY.md
 
 ## How the app works (the map)
 
@@ -71,3 +71,19 @@ whole App notes note rides along with it.
 
 ## Decisions log
 (newest last)
+
+### 30 Nov — Phase 2 and the first fixes
+- Added `checks/sweep.js`: 34 checks over counts, sorting, search, trash, rules, types,
+  labels, offline, the installable bits and the layout at 320/384/430 px.
+- **Fix 1.** The page behind an open sheet could still scroll. `body.sheet-open` now locks it,
+  so a flick inside a sheet moves the sheet, not the list underneath.
+- **Fix 2.** `fitViewport()` wrote `--vvh` and `--kb` on every tiny viewport change, so a sheet
+  resized while the browser's own bar slid away. It now ignores changes under 4px.
+- **Fix 3.** Two controls were too small for a thumb: the order button (27px) and the
+  "Re-run rules" link (20px). Both are over 32px now.
+- Checked and **not** a bug: a note added with no connection still files itself by rule and
+  survives a reload offline (the service worker serves the page, the data comes from storage).
+- Open question, not reproducible in the app: in one long test run Playwright refused to click
+  `#rule-del` ("not stable", then "not visible") while the app itself showed the button
+  normally, in the right place, at the right size. Clicking it through the page works. Watched
+  for it in every later run and it has not come back.
