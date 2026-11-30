@@ -308,6 +308,9 @@
   .notebar .actions{margin-top:0;}
   #new-cont{margin-top:10px;}
   #set-top{margin:12px 0 14px;}
+  #set-top .lab{display:flex;align-items:center;justify-content:space-between;}
+  .downarrow{appearance:none;background:none;border:0;color:var(--faint);font-size:17px;line-height:1;
+    padding:4px 2px 4px 14px;cursor:pointer;font-family:inherit;}
   #set-top .lab{margin:0 0 8px;}
   .btn.busy{opacity:.55;pointer-events:none;}
   .stack .btn{width:100%;text-align:center;}
@@ -563,7 +566,7 @@
   <details class="grp"><summary>Claude</summary>
     <p style="margin-bottom:9px" id="share-state">Send a readable copy of your notes to your private GitHub repo so Claude can read them in chat. Suggestions come back here for you to approve.</p>
     <div class="stack">
-      <button class="btn" id="share-send">Send notes to Claude</button>
+      <button class="btn" id="share-send">Send to Claude</button>
       <button class="btn" id="share-check">Check for suggestions</button>
     </div>
   </details>
@@ -579,9 +582,7 @@
 
   <details class="grp"><summary>History and backups</summary>
     <p style="margin-bottom:9px" id="ghstate">Not sending yet.</p>
-    <div class="stack">
-      <button class="btn" id="send-log">Send history now</button>
-    </div>
+    <p class="hint" style="margin-top:0">The history goes with your notes when you tap <b>Send to Claude</b>, and by itself when you leave the app.</p>
     <div class="lab">GitHub connection</div>
     <div class="row">
       <input id="gh-token" type="password" placeholder="Paste a GitHub token" autocomplete="off" aria-label="GitHub token">
@@ -627,7 +628,7 @@
     <div class="stack" id="links"></div>
   </details>
 
-  <p class="buildstamp" id="build">Build 24</p>
+  <p class="buildstamp" id="build">Build 27</p>
 </div>
 
 <script src="https://www.gstatic.com/firebasejs/12.11.0/firebase-app-compat.js"></script>
@@ -640,7 +641,7 @@ const APP={
   title:   'Notes',               // shown in the header
   key:     'notes-v1',            // local storage key, unique per app
   dbPath:  'notes/main',          // Firebase branch, unique per app
-  build:   'Build 24 · 30 Nov 2026',
+  build:   'Build 27 · 30 Nov 2026',
   links:[                         // shown in settings
     {label:'Stored data',       url:'https://console.firebase.google.com/project/shopping-eb9b3/database/shopping-eb9b3-default-rtdb/data/~2Fnotes~2Fmain'},
     {label:'Firebase console',  url:'https://console.firebase.google.com/project/shopping-eb9b3/overview'},
@@ -1349,7 +1350,7 @@ function commitNoteText(){
 function flagNote(id,patch,msg){
   const n=noteById(id); if(!n) return;
   const before={pinned:n.pinned,archived:n.archived,trashed:n.trashed};
-  Object.assign(n,patch,{updated:Date.now()}); save(); log('note-move',msg);
+  Object.assign(n,patch,{updated:Date.now()}); save(); draw(); log('note-move',msg);   /* the list has to change there and then, whichever screen asked */
   flash(msg,'Undo',()=>{ const m=noteById(id); if(!m) return; Object.assign(m,before,{updated:Date.now()}); save(); draw(); });
 }
 function clearAsk(n){ if(n&&n.ask){ n.ask=false; n.askWhy=''; } }
@@ -1424,6 +1425,7 @@ function openMenu(id){
   show('sheet-menu');
 }
 $('menu-open').addEventListener('click',()=>{ const id=cur; closeSheets(); setTimeout(()=>openNote(id),60); });
+onClose['sheet-menu']=()=>{ cur=null; draw(); };
 let holdT=null, holdAt=null, holdSwallow=false;
 const holdOff=()=>{ clearTimeout(holdT); holdT=null; };
 document.addEventListener('touchstart',e=>{
@@ -2012,7 +2014,15 @@ $('props-all').addEventListener('click',e=>{
   list.forEach(it=>{ try{ applyProp(it); data.decided[it.id]='y'; log('suggestion','YES '+it.kind+' · '+(it.title||'')+' · '+it.id); }catch(err){ log('ERROR','suggestion '+it.id+': '+(err&&err.message)); } });
   propsChanged=true; save(); fillProps();
 });
-$('share-send').addEventListener('click',()=>onButton('share-send','Sending…',async()=>!ghTok?'No token saved':(await shareSend(true))?'Sent ✓':'Not sent'));
+$('share-send').addEventListener('click',()=>onButton('share-send','Sending…',async()=>{
+  if(!ghTok) return 'No token saved';
+  const ok=await shareSend(true);                                   /* the notes themselves */
+  const was=ghMeta.n, had=unsentCount();
+  try{ await sendLog(false,false); }catch(e){}            /* quietly: the button says how it went, so no second toast */
+  for(let i=0;i<40&&ghBusy;i++) await new Promise(r=>setTimeout(r,250));   /* a long history goes in several pieces */
+  const n=ghMeta.n-was;
+  return !ok?'Notes not sent':n>0?'Sent ✓  (notes + '+plural(n,'entry','entries')+')':had?'Notes sent, history waiting':'Sent ✓  (notes)';
+}));
 $('share-check').addEventListener('click',()=>onButton('share-check','Checking…',async()=>{ if(!ghTok) return 'No token saved'; await propsCheck(true); return openId==='sheet-props'?'':pendingProps().length?'':'Nothing new'; }));
 
 /* ---- import from Google Keep (a Google Takeout .zip, or its .json files) ----
@@ -2668,17 +2678,28 @@ function drawLinks(){
 /* which settings he actually presses, counted on this phone, so the top of the sheet can be those */
 const USE_KEY=APP.key+'-setuse';
 let setUse={}; try{ setUse=JSON.parse(localStorage.getItem(USE_KEY)||'{}')||{}; }catch(e){}
+if(setUse['send-log']){ setUse['share-send']=(setUse['share-send']||0)+setUse['send-log']; delete setUse['send-log'];
+  try{ localStorage.setItem(USE_KEY,JSON.stringify(setUse)); }catch(e){} }
 $('sheet-set').addEventListener('click',e=>{
   const b=e.target.closest('button.btn,a.btn'); if(!b||!b.id||b.closest('#set-top')||/^(gh-save|ai-save|pass-set|keep-go)$/.test(b.id)) return;
   setUse[b.id]=(setUse[b.id]||0)+1; try{ localStorage.setItem(USE_KEY,JSON.stringify(setUse)); }catch(_){}
 },true);
 let setTopMo=[];
+const setUseTotal=()=>Object.keys(setUse).filter(k=>k[0]!=='_').reduce((n,k)=>n+setUse[k],0);
+function hideSetTop(){                       /* send it down; a few more taps and it comes back */
+  const was=setUse._hid||0;
+  setUse._hid=setUseTotal(); try{ localStorage.setItem(USE_KEY,JSON.stringify(setUse)); }catch(e){}
+  log('set-top','sent down'); drawSetTop();
+  flash('Sent down. It comes back after a few more taps.','Undo',()=>{ setUse._hid=was; try{ localStorage.setItem(USE_KEY,JSON.stringify(setUse)); }catch(e){} drawSetTop(); });
+}
 function drawSetTop(){
   const box=$('set-top'); box.innerHTML=''; setTopMo.forEach(m=>m.disconnect()); setTopMo=[];
+  if(setUseTotal()-(setUse._hid||0)<6) return;
   const ids=Object.keys(setUse).filter(id=>setUse[id]>=2&&$(id)&&id!=='wipe'&&id!=='clr-log'&&id!=='ai-clear')
     .sort((a,b)=>setUse[b]-setUse[a]).slice(0,3);
   if(!ids.length) return;
-  box.innerHTML='<div class="lab">Most used</div><div class="stack"></div>';
+  box.innerHTML='<div class="lab">Most used<button class="downarrow" id="set-top-hide" aria-label="Send these down">▾</button></div><div class="stack"></div>';
+  $('set-top-hide').addEventListener('click',hideSetTop);
   ids.forEach(id=>{
     const o=$(id), b=document.createElement('button'); b.className='btn'; b.textContent=o.textContent;
     b.setAttribute('aria-label',o.textContent.trim()+' (most used)');
@@ -2738,16 +2759,6 @@ $('imp-file').addEventListener('change',e=>{
 });
 $('pass-set').addEventListener('click',passSet);
 $('pass').addEventListener('keydown',e=>{ if(e.key==='Enter'){ e.preventDefault(); passSet(); } });
-$('send-log').addEventListener('click',async()=>{
-  const b=$('send-log'); if(b.classList.contains('busy')) return;
-  const was=ghMeta.n, had=unsentCount();
-  b.classList.add('busy'); b.textContent='Sending…';
-  try{ await sendLog(true,false); }catch(e){}
-  for(let i=0;i<40&&ghBusy;i++) await new Promise(r=>setTimeout(r,250));      // a long log goes in several pieces
-  b.classList.remove('busy');
-  b.textContent=!ghTok?'No token saved':ghMeta.n>was?'Sent ✓  ('+(ghMeta.n-was)+(ghMeta.n-was===1?' entry)':' entries)'):!had?'Nothing new to send':'Not sent — will retry';
-  setTimeout(()=>{ b.textContent='Send history now'; },2200);
-});
 $('gh-save').addEventListener('click',async()=>{
   const t=$('gh-token').value.trim(); $('gh-token').value='';
   if(!t){ flash('Paste the token into the box first.'); return; }
