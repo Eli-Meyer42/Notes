@@ -27,3 +27,11 @@ Firebase, Google Fonts, the speech recogniser and the GitHub API, so nothing lea
 | decide.js | the To decide pile |
 | labels.js | renaming and deleting labels from a suggestion |
 | appnote.js | the running App notes note |
+| rewrite.js | rules that change a note, and the panel that shows both versions |
+| stress.js | two devices at once, races, a stale suggestion, a double restore |
+| edges.js | awkward content: other scripts, emoji, huge notes, clashing names |
+| extras.js | copy, share, back to the top |
+| a11y.js | names on every control, keyboard, dialogs, big text, reduced motion |
+| perf.js | how it holds up at 100, 500 and 1,000 notes |
+| firstrun.js | what someone sees the very first time |
+| listrule.js | what counts as a list, against the shapes in his real notes |

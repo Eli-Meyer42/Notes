@@ -1,0 +1,32 @@
+const {chromium,startServer,newDevice,makeCloud,T,H}=require('./harness');
+(async()=>{ try{ const srv=await startServer(); const b=await chromium.launch({executablePath:'/usr/bin/google-chrome'});
+  const dev=await newDevice(b,{cloud:makeCloud(),context:{viewport:{width:384,height:832}}}), page=dev.page;
+  await H.open(page);
+  T.section('The very first time it is opened');
+  T.eq(await page.evaluate(()=>data.notes.length),0,'there are no notes');
+  const empty=await page.textContent('#main');
+  T.ok(empty.trim().length>20,'the empty screen says something: “'+empty.replace(/\s+/g,' ').trim().slice(0,90)+'”');
+  T.ok(await page.isVisible('#fab'),'and the + button is there to start');
+  T.ok((await page.evaluate(()=>liveTypes().map(t=>t.name))).length>=5,'it comes with types ready: '+(await page.evaluate(()=>liveTypes().map(t=>t.name))).join(', '));
+  T.ok((await page.evaluate(()=>liveRules().length))>=5,'and rules to go with them');
+  await page.screenshot({path:'/tmp/first-empty.png'});
+  T.section('The first note');
+  await H.addNote(page,'idea try this app out');
+  T.eq((await H.note(page,'idea try')).type,'Idea','the first note files itself');
+  T.eq(await H.toast(page),'Saved as Idea.','and says where it went');
+  T.section('It says when nothing is syncing yet');
+  await page.click('#gear'); await H.waitSheet(page,'sheet-set'); await H.sleep(250);
+  T.ok(/passphrase/i.test(await page.textContent('#syncword')),'settings says sync is waiting on a passphrase: “'+await page.textContent('#syncword')+'”');
+  await page.screenshot({path:'/tmp/first-set.png'});
+  await H.close(page);
+  T.section('Every screen has something to say when it is empty');
+  for(const [view,word] of [['archive','Nothing archived'],['orig','']]){
+    await page.click('#nav button[data-id="'+view+'"]'); await H.sleep(350);
+    const t=(await page.textContent('#main')).replace(/\s+/g,' ').trim();
+    T.ok(t.length>15,view+': “'+t.slice(0,80)+'”');
+  }
+  await page.click('#nav button[data-id="rules"]'); await H.sleep(350);
+  T.ok((await page.textContent('#main')).includes('Rules run from the top'),'the rules screen explains itself');
+  T.eq(dev.errors,[],'no page errors');
+  console.log('\n'+T.pass+' passed, '+T.fail+' failed'); await b.close(); srv.close(); process.exit(0);
+ }catch(e){ console.log('THREW '+e.message.split('\n').slice(0,4).join(' | ')); process.exit(1); } })();

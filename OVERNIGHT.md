@@ -151,3 +151,14 @@ whole App notes note rides along with it.
     offering to undo a rule's work on top of his own edit;
   - the exact opening words that were cut are remembered on the note, so undoing and redoing
     that change still works if the rule is later edited or deleted.
+
+### 30 Nov — looping: speed, first run, and the list rule
+- `checks/perf.js`: at 1,000 notes drawing takes 84ms, searching 9ms, reordering 181ms and
+  saving 6ms on this machine. His list is 102 notes. Nothing to fix.
+- `checks/firstrun.js`: what someone sees the first time — empty screens that explain
+  themselves, six types and the rules ready, and settings saying plainly that sync is waiting
+  on a passphrase.
+- `checks/listrule.js`: the list rule against nine shapes taken from his real notes, including
+  the two that it once got wrong. The two-tier rule from Build 12 holds: the Passport
+  checklist and Under the Bed are lists, the Abba reflection with two numbered points and the
+  Time and Bandwidth reflection with bullet summaries are not. Now locked in as a test.
