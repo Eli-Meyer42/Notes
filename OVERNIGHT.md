@@ -1,0 +1,73 @@
+# Overnight work on Notes
+
+Branch: `overnight`. Nothing is pushed to `main`; the live site keeps running Build 27.
+Eli is away for 12 hours and asked for autonomous work: understand, test, debug, clean,
+then build the features already on the list plus small ideas of my own.
+
+## Ground rules I am working under
+- Branch `overnight` only. No push to `main`, no change to the live Pages site.
+- No touching his real notes, the originals, the live Firebase data, or the private log repo.
+  Every test runs against fake notes in a local sandbox.
+- No key, token or passphrase is printed, committed or changed.
+- A commit after every finished piece of work.
+
+## Next step
+Phase 5 complete — SUMMARY.md written. Looping: more testing and polish.
+
+## Plan
+1. **Understand** — read it all, write the map below.
+2. **Test** — drive every feature with fake data at phone size; add automated tests; log bugs.
+3. **Debug** — fix worst first, one commit per fix, re-test.
+4. **Clean** — dead code, duplication, leftover debug, tangles. Behaviour identical.
+5. **Features** — the list he gave, then my own small ones; bigger ones written up, not built.
+
+## Checklist
+- [x] Branch and progress file
+- [x] Phase 1 — code map
+- [x] Phase 2 — test sweep, bug list
+- [x] Phase 3 — fixes
+- [x] Phase 4 — clean-up
+- [x] Phase 5 — features
+- [x] SUMMARY.md
+
+## How the app works (the map)
+
+One file, `index.html`, about 2,800 lines: markup, CSS and script together. No build step,
+no framework. `sw.js` is a network-first service worker; `manifest.webmanifest` makes it
+installable. Everything below is inside that one file.
+
+**Data.** `data = {notes, types, rules, labels, originals, decided, gone, rev}`.
+A note is `{id, text, type, typeBy('rule'|'hand'|''), rule, labels[], pinned, archived,
+trashed, ask, askWhy, created, updated, src}`. Types, rules and labels are soft-deleted
+(`del:true`) and carry `u` (updated) so two devices can merge. `gone` is a tombstone map
+for notes deleted forever. `normalize()` runs over every copy that comes in or goes out.
+
+**Filing.** `classify(text)` walks live rules top to bottom, first match wins
+(`starts` / `contains` / `link` / `checklist`), and `fileByRule()` writes the type, the
+label and the pin. No match leaves the note Unsorted. A note filed by hand (`typeBy:'hand'`)
+is never overridden. `isChecklist()` is the two-tier list test: at least two item lines, and
+either 90% of lines are items with a median length under 220, or 60% under 80.
+
+**Screens.** One page, sheets on top: new note, note, menu (press and hold), rules, rule,
+type, label, settings, suggestions, originals, original. `show()/closeSheets()` drive them
+and push history entries so the phone's back button closes a sheet.
+
+**Storage and sync.** `STORE` is localStorage → IndexedDB → memory. Local is the truth;
+Firebase holds one encrypted blob at `notes/main`. A passphrase (PBKDF2 310k → AES-GCM)
+must be set before anything syncs. `mergeStates()` merges per item by `updated`/`u` with a
+deterministic tie-break; `sig()` stops push/pull ping-pong.
+
+**Originals.** The Keep import freezes every imported note into `originals`. `checkLost()`
+is the nothing-lost check: every line of every original must still live in some note, word
+for word or at 85% of its words for long lines. `skip` lines and `ok` originals are excused.
+
+**Working with Claude.** `shareDoc()` writes a readable copy of the notes to the private
+GitHub repo; `propsCheck()` reads proposals back; `applyProp()` applies one after a Yes.
+Kinds: file, edit, combine, split, trash, rule, type, label.
+
+**Activity log.** `log(kind,detail)` into `actlog`, packed and kept in its own storage slot,
+shipped to the private repo on leaving the app or from the one Send to Claude button. The
+whole App notes note rides along with it.
+
+## Decisions log
+(newest last)
