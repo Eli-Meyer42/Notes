@@ -12,8 +12,8 @@ then build the features already on the list plus small ideas of my own.
 - A commit after every finished piece of work.
 
 ## Next step
-Second night: keep testing the corners that have no checks yet — the passphrase flows,
-dictation, and the originals screen — then polish whatever that turns up.
+Second night: refresh SUMMARY.md for everything since Build 34, take a last look at the new
+screens in both palettes, then keep looping.
 
 ## Plan
 1. **Understand** — read it all, write the map below.
@@ -202,3 +202,17 @@ whole App notes note rides along with it.
 - Every rule on the rules screen now says how many notes it has caught, or "nothing yet".
   He is writing rules by hand against a hundred real notes; a rule that never fires should
   be obvious at a glance rather than something to work out.
+
+### 1 Dec — rules the app offers
+- The last item from his own list that was still missing: **rules suggested by how he files
+  by hand**. The rules screen now reads his own filing and offers the pattern back — three
+  or more notes starting with the same word, all filed as the same type, no stop words, no
+  rule already covering it. **Make that a rule** writes one plain starts-with rule with no
+  rewriting attached and an Undo; **Not that one** is remembered on the device and never
+  asked again.
+- **Decision.** It offers and nothing else: it never files a note, never edits a rule, never
+  acts on a pattern he has not said yes to. That is the line he drew — an app that learns him
+  without needing to keep learning him — and it is why the offer is computed fresh from his
+  notes each time rather than kept as a growing model of him.
+- `checks/ideas.js` (18 checks), including that it waits for three, ignores stop words,
+  skips rules he already has, and that saying no sticks.

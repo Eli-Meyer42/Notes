@@ -176,6 +176,10 @@
     display:flex;flex-direction:column;gap:7px;}
   button.rmain{cursor:pointer;}
   .rif{font-size:15px;overflow-wrap:anywhere;}
+  .idea{padding:11px 0;border-top:1px dotted var(--hair);}
+  .idea:first-of-type{border-top:0;padding-top:0;}
+  .idea p{margin:0 0 9px;font-size:15px;}
+  .idea .row{gap:8px;}
   .rgot{display:block;margin-top:4px;font-size:12.5px;color:var(--faint);}
   .rthen{display:flex;flex-wrap:wrap;align-items:center;gap:7px;font-size:13.5px;color:var(--soft);}
   .rmove{display:flex;flex-direction:column;justify-content:center;border-left:1px solid var(--line);}
@@ -707,7 +711,7 @@
     <div class="stack" id="links"></div>
   </details>
 
-  <p class="buildstamp" id="build">Build 37</p>
+  <p class="buildstamp" id="build">Build 38</p>
 </div>
 
 <script src="https://www.gstatic.com/firebasejs/12.11.0/firebase-app-compat.js"></script>
@@ -720,7 +724,7 @@ const APP={
   title:   'Notes',               // shown in the header
   key:     'notes-v1',            // local storage key, unique per app
   dbPath:  'notes/main',          // Firebase branch, unique per app
-  build:   'Build 37 · 1 Dec 2026',
+  build:   'Build 38 · 1 Dec 2026',
   links:[                         // shown in settings
     {label:'Stored data',       url:'https://console.firebase.google.com/project/shopping-eb9b3/database/shopping-eb9b3-default-rtdb/data/~2Fnotes~2Fmain'},
     {label:'Firebase console',  url:'https://console.firebase.google.com/project/shopping-eb9b3/overview'},
@@ -1194,6 +1198,13 @@ function drawRules(){
   h+='<button class="btn wide" data-act="add-rule">Add a rule</button>';
   h+='<section class="panel"><h2>Try a note</h2><input id="try" placeholder="Type a sample note" autocomplete="off" autocapitalize="off" aria-label="Sample note">'+
      '<p class="tryout" id="try-out">See which rule would catch it.</p></section>';
+  const ideas=ruleIdeas();
+  if(ideas.length) h+='<section class="panel"><h2>Rules you could add</h2>'+
+    '<p class="lede" style="margin:0 0 10px">From how you have been filing by hand. Nothing happens unless you say so.</p>'+
+    ideas.map(o=>'<div class="idea"><p>'+plural(o.n,'note','notes')+' starting with <b>“'+esc(o.word)+'”</b> you filed as '+
+      chipHTML(typeById(o.type))+'</p><div class="row"><button class="btn small" data-act="idea-add" data-id="'+esc(o.word+'|'+o.type)+'">Make that a rule</button>'+
+      '<button class="btn small" data-act="idea-no" data-id="'+esc(o.word+'|'+o.type)+'">Not that one</button></div></div>').join('')+
+    '</section>';
   const un=unsortedPool().length;
   h+='<section class="panel"><h2>Unsorted</h2><p>'+(un?plural(un,'note has','notes have')+' no type yet.':'Nothing is waiting to be sorted.')+'</p>'+
      (un?'<button class="btn" data-act="run-unsorted">Run rules on Unsorted notes</button>':'')+'</section>';
@@ -1722,6 +1733,46 @@ function ruleFormSync(){
   $('rule-match').textContent=(needsWords&&!probe.words.length)?'Add at least one word or phrase.'
     :plural(pool.filter(n=>ruleMatches(probe,n.text)).length,'note fits','notes fit')+' this out of '+pool.length+'.';
 }
+/* ---------- rules he could have ----------
+   Reads how he has filed things by hand and offers the pattern back to him. It never
+   files anything and never writes a rule on its own: it asks, once, and takes no for
+   an answer. */
+const NORULE_KEY=APP.key+'-norule';
+const STOPWORDS=('the a an i my me we you it this that and or but of to in on at for with is are was were be been '+
+  'have has had do does did so if then than when what why how not no yes just about from they them he she his her').split(' ');
+const noRule=()=>{ try{ return JSON.parse(localStorage.getItem(NORULE_KEY)||'[]')||[]; }catch(e){ return []; } };
+function firstWord(text){
+  const w=String(text).trim().split(/\s+/)[0]||'';
+  return w.toLowerCase().replace(/[^a-z0-9'’-]/g,'');
+}
+function ruleIdeas(){
+  const live=data.notes.filter(n=>!n.trashed&&n.typeBy==='hand'&&typeOf(n));
+  const seen={}, said=noRule();
+  live.forEach(n=>{
+    const w=firstWord(n.text);
+    if(w.length<3||STOPWORDS.includes(w)) return;
+    const k=w+'|'+n.type; (seen[k]=seen[k]||[]).push(n);
+  });
+  return Object.keys(seen).map(k=>{
+    const [word,type]=k.split('|');
+    return {word:word,type:type,notes:seen[k],n:seen[k].length};
+  }).filter(o=>o.n>=3&&typeById(o.type)&&!said.includes(o.word+'|'+o.type)
+      &&!data.rules.some(r=>!r.del&&r.cond==='starts'&&(r.words||[]).some(w=>lc(w)===o.word)))
+    .sort((a,b)=>b.n-a.n).slice(0,3);
+}
+function addIdeaRule(key){
+  const [word,type]=key.split('|'), t=typeById(type); if(!t) return;
+  const r={id:uid('r'),pos:nextPos(data.rules),del:false,cond:'starts',words:[word],type:type,label:'',pin:false,on:true,rw:[],u:Date.now()};
+  data.rules.push(r); save(); draw();
+  log('rule-add','from how he files: starts with "'+word+'" -> '+t.name);
+  flash('Rule added: notes starting with “'+word+'” go to '+t.name+'.','Undo',()=>{
+    r.del=true; r.u=Date.now(); save(); draw(); });
+}
+function dropIdea(key){
+  const said=noRule(); said.push(key);
+  try{ localStorage.setItem(NORULE_KEY,JSON.stringify(said.slice(-60))); }catch(e){}
+  log('rule-idea','not that one: '+key.split('|')[0]); draw();
+}
 function saveRule(){
   const cond=$('rule-cond').value, needsWords=cond==='starts'||cond==='contains', words=parseWords($('rule-words').value);
   if(needsWords&&!words.length){ flash('Add at least one word or phrase.'); $('rule-words').focus(); return; }
@@ -1856,6 +1907,8 @@ function act(a,id,el){
     case 'note-label': toggleNoteLabel(id); break;
     case 'chg': setChange(id); break;
     case 'menu-type': fileFromMenu(id); break;
+    case 'idea-add': addIdeaRule(id); break;
+    case 'idea-no': dropIdea(id); break;
     case 'chg-all': settleAll(id==='keep'); break;
     case 'note-label-new': $('note-newlabel-row').hidden=false; $('note-newlabel').focus(); break;
     case 'sort': prefs.sort=prefs.sort==='new'?'old':prefs.sort==='old'?'edit':'new'; savePrefs(); log('setting','order: '+SORT_WORD[prefs.sort]); window.scrollTo(0,0); draw(); break;

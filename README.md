@@ -164,6 +164,14 @@ can share; if sharing fails the note is copied instead, and backing out of the s
 says nothing. **Back to the top** appears at the bottom left once the list is 1,200px deep,
 clear of the + button, and hides itself again at the top or under an open sheet.
 
+## Rules the app offers
+
+The rules screen reads how notes have been filed **by hand** and offers the pattern back:
+three or more notes starting with the same word, all filed as the same type, with no rule
+already covering it and no stop word. Each offer has **Make that a rule** (one plain
+starts-with rule, no rewriting attached, undoable) and **Not that one** (remembered on the
+device, in `notes-v1-norule`). It never files anything and never writes a rule on its own.
+
 ## Reading things back
 
 **Export notes as text** writes every live note to a readable `.md` — grouped by type, each
