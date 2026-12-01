@@ -76,6 +76,12 @@ const bug=(msg)=>{ BUGS.push(msg); };
   await page.evaluate(()=>$('rule-del').click()); await H.sleep(450);
   T.eq(await nRules(),before,'and deleted');
 
+  T.ok((await page.evaluate(()=>Array.from(document.querySelectorAll('.rules .rgot')).map(e=>e.textContent))).some(t=>/note|nothing/.test(t)),'each rule says how many notes it has caught');
+  const got=await page.evaluate(()=>{ const r=liveRules().find(x=>x.words.includes('banana'));
+    const row=Array.from(document.querySelectorAll('.rules li.rule')).find(li=>li.querySelector('[data-id="'+r.id+'"]'));
+    return row?row.querySelector('.rgot').textContent:null; });
+  T.eq(got,'1 note so far','and the count is right for the rule that just caught one');
+
   T.section('Types and labels');
   await page.click('[data-act="add-type"]'); await H.waitSheet(page,'sheet-type');
   await page.fill('#type-name','Garden'); await page.click('#type-save'); await H.sleep(400);

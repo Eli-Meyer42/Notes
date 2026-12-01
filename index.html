@@ -176,6 +176,7 @@
     display:flex;flex-direction:column;gap:7px;}
   button.rmain{cursor:pointer;}
   .rif{font-size:15px;overflow-wrap:anywhere;}
+  .rgot{display:block;margin-top:4px;font-size:12.5px;color:var(--faint);}
   .rthen{display:flex;flex-wrap:wrap;align-items:center;gap:7px;font-size:13.5px;color:var(--soft);}
   .rmove{display:flex;flex-direction:column;justify-content:center;border-left:1px solid var(--line);}
   .rmove .icon{width:42px;height:50%;min-height:32px;border-radius:0;}
@@ -706,7 +707,7 @@
     <div class="stack" id="links"></div>
   </details>
 
-  <p class="buildstamp" id="build">Build 36</p>
+  <p class="buildstamp" id="build">Build 37</p>
 </div>
 
 <script src="https://www.gstatic.com/firebasejs/12.11.0/firebase-app-compat.js"></script>
@@ -719,7 +720,7 @@ const APP={
   title:   'Notes',               // shown in the header
   key:     'notes-v1',            // local storage key, unique per app
   dbPath:  'notes/main',          // Firebase branch, unique per app
-  build:   'Build 36 · 1 Dec 2026',
+  build:   'Build 37 · 1 Dec 2026',
   links:[                         // shown in settings
     {label:'Stored data',       url:'https://console.firebase.google.com/project/shopping-eb9b3/database/shopping-eb9b3-default-rtdb/data/~2Fnotes~2Fmain'},
     {label:'Firebase console',  url:'https://console.firebase.google.com/project/shopping-eb9b3/overview'},
@@ -1174,13 +1175,17 @@ function drawArchive(){
 function drawRules(){
   const rs=liveRules(), keep=$('try')?$('try').value:'';
   let h='<p class="lede">Rules run from the top each time a note is saved. The first one that matches decides the type.</p><ol class="rules">';
+  /* how much work each rule is actually doing, so a rule that never fires is obvious */
+  const caught={};
+  data.notes.forEach(n=>{ if(!n.trashed&&n.rule&&n.typeBy==='rule') caught[n.rule]=(caught[n.rule]||0)+1; });
   rs.forEach((r,i)=>{
-    const t=typeById(r.type), lb=r.label?labelById(r.label):null;
+    const t=typeById(r.type), lb=r.label?labelById(r.label):null, got=caught[r.id]||0;
     const extra=[lb?'adds the label '+lb.name:'',r.pin?'pins it':''].filter(Boolean).join(' and ');
     h+='<li class="rule'+(r.on&&t?'':' off')+'"><span class="rnum">'+(i+1)+'</span>'+
       '<button class="rmain" data-act="edit-rule" data-id="'+esc(r.id)+'">'+
         '<span class="rif">If it '+esc(ruleText(r))+'</span>'+
         '<span class="rthen">file it as '+(t?chipHTML(t):'<span class="chip uns">a deleted type</span>')+(extra?'<span>'+esc(extra)+'</span>':'')+(r.on?'':'<span>(off)</span>')+'</span>'+
+        '<span class="rgot">'+(got?plural(got,'note','notes')+' so far':'nothing yet')+'</span>'+
       '</button>'+
       '<span class="rmove"><button class="icon" data-act="rule-up" data-id="'+esc(r.id)+'" aria-label="Move rule '+(i+1)+' up"'+(i===0?' disabled':'')+'>'+UP_SVG+'</button>'+
       '<button class="icon" data-act="rule-down" data-id="'+esc(r.id)+'" aria-label="Move rule '+(i+1)+' down"'+(i===rs.length-1?' disabled':'')+'>'+DOWN_SVG+'</button></span></li>';

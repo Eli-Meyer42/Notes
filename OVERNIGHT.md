@@ -197,3 +197,8 @@ whole App notes note rides along with it.
 - **File as…** in the press-and-hold menu. It opens the list of types inside the menu;
   one tap files the note by hand and closes, with an Undo in the toast. He has spent days
   filing a hundred notes one at a time through the note screen — this is the short way.
+
+### 1 Dec — what each rule is actually doing
+- Every rule on the rules screen now says how many notes it has caught, or "nothing yet".
+  He is writing rules by hand against a hundred real notes; a rule that never fires should
+  be obvious at a glance rather than something to work out.
