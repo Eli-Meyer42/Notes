@@ -157,7 +157,9 @@ with one Undo that restores every note).
 
 ## Small things
 
-**Copy** and **Share** sit in the press-and-hold menu. Share only appears where the phone
+**File as…** in the press-and-hold menu opens the types inside the menu, so a pile can be
+filed without opening a single note; picking one files it by hand, with an Undo.
+**Copy** and **Share** sit in the same menu. Share only appears where the phone
 can share; if sharing fails the note is copied instead, and backing out of the share sheet
 says nothing. **Back to the top** appears at the bottom left once the list is 1,200px deep,
 clear of the + button, and hides itself again at the top or under an open sheet.

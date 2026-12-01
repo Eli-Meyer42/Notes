@@ -492,6 +492,8 @@
   <div class="stack">
     <button class="btn" id="menu-cont" hidden>Continue draft</button>
     <button class="btn" id="menu-open">Open</button>
+    <button class="btn" id="menu-file">File as…</button>
+    <div class="chips" id="menu-types" hidden></div>
     <button class="btn" id="menu-ask">Needs a decision</button>
     <button class="btn" id="note-pin">Pin</button>
     <button class="btn" id="note-arch">Archive</button>
@@ -704,7 +706,7 @@
     <div class="stack" id="links"></div>
   </details>
 
-  <p class="buildstamp" id="build">Build 35</p>
+  <p class="buildstamp" id="build">Build 36</p>
 </div>
 
 <script src="https://www.gstatic.com/firebasejs/12.11.0/firebase-app-compat.js"></script>
@@ -717,7 +719,7 @@ const APP={
   title:   'Notes',               // shown in the header
   key:     'notes-v1',            // local storage key, unique per app
   dbPath:  'notes/main',          // Firebase branch, unique per app
-  build:   'Build 35 · 1 Dec 2026',
+  build:   'Build 36 · 1 Dec 2026',
   links:[                         // shown in settings
     {label:'Stored data',       url:'https://console.firebase.google.com/project/shopping-eb9b3/database/shopping-eb9b3-default-rtdb/data/~2Fnotes~2Fmain'},
     {label:'Firebase console',  url:'https://console.firebase.google.com/project/shopping-eb9b3/overview'},
@@ -1390,6 +1392,22 @@ $('menu-share').addEventListener('click',async()=>{
     try{ await navigator.clipboard.writeText(noteById(id).text); closeSheets(); flash('Sharing did not work, so it is copied instead.'); }
     catch(_){ flash('Sharing did not work.'); } }
 });
+/* filing a pile without opening every note */
+$('menu-file').addEventListener('click',()=>{
+  const n=noteById(cur); if(!n) return;
+  const open=$('menu-types').hidden;
+  $('menu-types').hidden=!open; $('menu-file').textContent=open?'File as…  (tap one)':'File as…';
+  if(open) $('menu-types').innerHTML=liveTypes().map(t=>pickHTML('menu-type',t.id,t.name,n.type===t.id&&!!typeOf(n),'',t.color)).join('')+
+    pickHTML('menu-type','',"Unsorted",!typeOf(n),'uns','');
+});
+function fileFromMenu(id){
+  const n=noteById(cur); if(!n) return;
+  const was={type:n.type,by:n.typeBy,rule:n.rule,ask:n.ask};
+  n.type=id&&typeById(id)?id:''; n.typeBy=id?'hand':''; n.rule=''; clearAsk(n); n.updated=Date.now();
+  log('note-type','"'+clip(n.text,40)+'" → '+typeName(n)+' (from the menu)');
+  save(); closeSheets(); draw();
+  flash('Filed as '+typeName(n)+'.','Undo',()=>{ n.type=was.type; n.typeBy=was.by; n.rule=was.rule; n.ask=was.ask; n.updated=Date.now(); save(); draw(); });
+}
 $('menu-ask').addEventListener('click',()=>{
   const n=noteById(cur); if(!n) return;
   const was=n.ask, why=n.askWhy;
@@ -1637,6 +1655,7 @@ function openMenu(id){
   $('menu-cont').hidden=!isDraft(n); $('menu-open').textContent=isDraft(n)?'Open as a note':'Open';
   $('menu-ask').textContent=n.ask?'Decided':'Needs a decision';
   $('menu-share').hidden=!navigator.share;
+  $('menu-types').hidden=true; $('menu-file').textContent='File as…';
   show('sheet-menu');
 }
 $('menu-open').addEventListener('click',()=>{ const id=cur; closeSheets(); setTimeout(()=>openNote(id),60); });
@@ -1831,6 +1850,7 @@ function act(a,id,el){
     case 'note-type': setNoteType(id); $('note-type-grp').open=false; break;        // picked: fold it away again, like a drop-down
     case 'note-label': toggleNoteLabel(id); break;
     case 'chg': setChange(id); break;
+    case 'menu-type': fileFromMenu(id); break;
     case 'chg-all': settleAll(id==='keep'); break;
     case 'note-label-new': $('note-newlabel-row').hidden=false; $('note-newlabel').focus(); break;
     case 'sort': prefs.sort=prefs.sort==='new'?'old':prefs.sort==='old'?'edit':'new'; savePrefs(); log('setting','order: '+SORT_WORD[prefs.sort]); window.scrollTo(0,0); draw(); break;

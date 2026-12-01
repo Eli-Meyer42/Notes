@@ -192,3 +192,8 @@ whole App notes note rides along with it.
   phone, local storage and the browser's own database. Clearing one does not lose it, which
   is why a reload after a browser tidy-up usually still works. Nothing to fix; it is the
   storage shim doing its job.
+
+### 1 Dec — filing without opening anything
+- **File as…** in the press-and-hold menu. It opens the list of types inside the menu;
+  one tap files the note by hand and closes, with an Undo in the toast. He has spent days
+  filing a hundred notes one at a time through the note screen — this is the short way.
