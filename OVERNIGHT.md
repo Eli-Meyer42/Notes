@@ -12,7 +12,8 @@ then build the features already on the list plus small ideas of my own.
 - A commit after every finished piece of work.
 
 ## Next step
-SUMMARY.md is written and the branch is pushed. Looping: more testing and polish until he is back.
+Second night (1 Dec): build a readable export and an in-app history viewer, then keep testing
+the corners that have no checks yet (passphrase flows, dictation, the originals screen).
 
 ## Plan
 1. **Understand** — read it all, write the map below.
@@ -20,6 +21,12 @@ SUMMARY.md is written and the branch is pushed. Looping: more testing and polish
 3. **Debug** — fix worst first, one commit per fix, re-test.
 4. **Clean** — dead code, duplication, leftover debug, tangles. Behaviour identical.
 5. **Features** — the list he gave, then my own small ones; bigger ones written up, not built.
+
+## Second night, 1 Dec
+He sent the same brief again for another 12 hours. Nothing from the first night is redone:
+the branch stands at Build 34 with every check passing, `main` is untouched at Build 27, and
+he has not merged. This night continues the loop — more features that are small and safe,
+more tests where there are none, more polish.
 
 ## Checklist
 - [x] Branch and progress file
