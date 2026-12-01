@@ -12,8 +12,8 @@ then build the features already on the list plus small ideas of my own.
 - A commit after every finished piece of work.
 
 ## Next step
-Everything through Build 41 is committed, pushed and documented; 781 checks pass. Looping:
-keep testing and polishing until he is back.
+Everything through Build 43 is committed, pushed and documented; 786 checks pass across 29
+files. Nothing is outstanding. If this picks up again: loop — test, fix, polish.
 
 ## Plan
 1. **Understand** — read it all, write the map below.
@@ -253,3 +253,7 @@ whole App notes note rides along with it.
 - Finishing a draft filed it by rule but skipped the rewriting, so the same words saved
   straight away and saved through a draft came out differently. They now go through exactly
   the same path.
+
+### 1 Dec — end of the second night
+- 29 files, **786 checks, nothing failing**. Branch `overnight` pushed at Build 43;
+  `main` untouched at Build 27, so the live app is exactly as he left it.

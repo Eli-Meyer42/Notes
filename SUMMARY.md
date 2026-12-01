@@ -4,7 +4,7 @@ Everything is on the branch **overnight**. The live app has not changed: it is s
 Build 27 until you say otherwise. Nothing of yours was touched — no real notes, no originals,
 no Firebase data, no log repo. Every test ran against made-up notes on this machine.
 
-The branch ends at **Build 41**, after two nights.
+The branch ends at **Build 43**, after two nights.
 
 ## 1. What was fixed
 
@@ -18,6 +18,11 @@ The branch ends at **Build 41**, after two nights.
   sheet under your finger. It now ignores changes under four pixels.
 - **Two controls were too small to tap.** The order button and the "Re-run rules" link were
   27 and 20 pixels tall. Both are over 32 now.
+- **Tick boxes showed as raw characters** on a note that was not a list — which is exactly
+  what the new "make the lines tick boxes" change produces on a short note. Any note with
+  tick boxes now draws them properly, and they can be ticked straight from the card.
+- **A finished draft skipped the rules' rewriting**, so the same words saved straight away
+  and saved through a draft came out differently. They go through the same path now.
 - **Markup showed through in suggestions.** A tick box in a suggested change read `- [ ]`.
   It shows as ☐ and ☑ now. A type that does not exist yet said "new"; it says "a new type".
 
@@ -42,7 +47,7 @@ Honestly: nothing needed removing. I scanned for functions, values and page elem
 are never used again and the list came back empty. The duplication that is left is the kind
 where merging it would make the code harder to follow, not easier, so I left it alone.
 
-What I did add is a safety net: **29 test files, 781 checks**, now living with the app
+What I did add is a safety net: **29 test files, 786 checks**, now living with the app
 in `checks/`. They stand in for Firebase, the fonts, the microphone and GitHub, so a test can
 never reach anything real. All of them pass.
 
@@ -129,7 +134,7 @@ On your phone, in the browser:
 2. Tap **Create pull request**, then **Create pull request** again on the next screen.
 3. Tap **Merge pull request**, then **Confirm merge**.
 4. Wait about a minute, then open the **[app](https://eli-meyer42.github.io/Notes/)** and
-   check the bottom of settings says **Build 38 · 1 Dec 2026**.
+   check the bottom of settings says **Build 43 · 1 Dec 2026**.
 
 If you would rather have it piece by piece, say so and I will split it into separate changes
 you can take one at a time.
