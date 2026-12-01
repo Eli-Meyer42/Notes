@@ -80,6 +80,7 @@
   .tab.ask.on{border-top-color:var(--ask);}
   .note.ask .ncard{border-left:3px solid var(--ask);}
   .rwdot{color:var(--accent);font-weight:600;}
+  .askdot{color:var(--ask);font-weight:600;}
 
   /* ---- notes ---- */
   .sec{font-size:13.5px;font-weight:600;color:var(--soft);margin:18px 3px 0;}
@@ -336,6 +337,7 @@
   .notebar .grp>summary::after{width:6px;height:6px;margin-right:2px;transform:rotate(225deg);margin-top:4px;}
   .notebar .grp[open]>summary::after{transform:rotate(45deg);margin-top:-3px;}
   .notebar .grp[open]{flex-basis:100%;order:-1;padding-bottom:12px;}
+  .askwhy{margin:9px 2px 0;font-size:13.5px;line-height:1.4;color:var(--ask);flex:none;}
   .chgwhat{margin:2px 0 4px;font-size:12.5px;color:var(--faint);}
   .chgwas{margin:0 0 10px;font-size:14.5px;line-height:1.45;color:var(--soft);white-space:pre-wrap;
     border-left:2px solid var(--line);padding-left:10px;max-height:28vh;overflow-y:auto;}
@@ -462,6 +464,7 @@
   </div>
   <textarea id="note-text" rows="4" aria-label="Note text"></textarea>
   <div id="note-links"></div>
+  <p class="askwhy" id="note-askwhy" hidden></p>
   <p class="hint" id="note-trashnote" hidden>This note is in the trash. Restore it to edit it.</p>
   <div class="notebar">
     <div id="note-edit">
@@ -713,7 +716,7 @@
     <div class="stack" id="links"></div>
   </details>
 
-  <p class="buildstamp" id="build">Build 39</p>
+  <p class="buildstamp" id="build">Build 40</p>
 </div>
 
 <script src="https://www.gstatic.com/firebasejs/12.11.0/firebase-app-compat.js"></script>
@@ -726,7 +729,7 @@ const APP={
   title:   'Notes',               // shown in the header
   key:     'notes-v1',            // local storage key, unique per app
   dbPath:  'notes/main',          // Firebase branch, unique per app
-  build:   'Build 39 · 1 Dec 2026',
+  build:   'Build 40 · 1 Dec 2026',
   links:[                         // shown in settings
     {label:'Stored data',       url:'https://console.firebase.google.com/project/shopping-eb9b3/database/shopping-eb9b3-default-rtdb/data/~2Fnotes~2Fmain'},
     {label:'Firebase console',  url:'https://console.firebase.google.com/project/shopping-eb9b3/overview'},
@@ -1088,7 +1091,7 @@ function cardHTML(n){
   const tags=n.labels.map(labelById).filter(Boolean).map(l=>'<span class="tag">'+esc(l.name)+'</span>').join('');
   return '<article class="note'+(t?'':' unsorted')+(n.ask?' ask':'')+(n.was?' rw':'')+(n.pinned?' pinned':'')+'" data-id="'+esc(n.id)+'" tabindex="0"'+(t?' style="--tc:'+t.color+'"':'')+'>'+
     '<div class="ntab'+(t?' tint':'')+'">'+esc(t?t.name:'Unsorted')+'</div>'+
-    '<div class="ncard">'+(n.pinned?PIN_SVG:'')+bodyHTML(n)+(tags?'<div class="nlabels">'+tags+'</div>':'')+'<div class="ndate">'+(n.was?'<span class="rwdot">changed</span> · ':'')+dayText(n.created)+(prefs.sort==='edit'&&n.updated>n.created+60000?' · edited '+dayText(n.updated):'')+'</div></div></article>';
+    '<div class="ncard">'+(n.pinned?PIN_SVG:'')+bodyHTML(n)+(tags?'<div class="nlabels">'+tags+'</div>':'')+'<div class="ndate">'+(n.was?'<span class="rwdot">changed</span> · ':'')+(n.ask&&n.askWhy?'<span class="askdot">'+esc(clip(n.askWhy,40))+'</span> · ':'')+dayText(n.created)+(prefs.sort==='edit'&&n.updated>n.created+60000?' · edited '+dayText(n.updated):'')+'</div></div></article>';
 }
 let lastCols=0;
 function colCount(){ const w=Math.min(window.innerWidth,660); return (prefs.layout==='list'||w<340)?1:(w<600?2:3); }
@@ -1523,6 +1526,8 @@ function fillNote(first){
   $('note-types').innerHTML=pickHTML('note-type','','Unsorted',eff==='','uns')+
     liveTypes().map(t=>pickHTML('note-type',t.id,t.name,eff===t.id,'',t.color)).join('');
   $('note-why').textContent=whyText(n);
+  const aw=$('note-askwhy');
+  aw.hidden=!(n.ask&&n.askWhy); if(!aw.hidden) aw.textContent='Waiting on you: '+n.askWhy;
   const chgBox=$('note-chg-grp');
   chgBox.hidden=!n.was;
   if(n.was){

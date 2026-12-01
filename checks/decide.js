@@ -35,6 +35,17 @@ const {chromium,startServer,newDevice,makeCloud,T,H}=require('./harness');
   T.eq(await page.textContent('#foot-act'),'Undo','with an Undo');
   await page.click('#foot-act'); await H.sleep(300);
   T.eq(await page.evaluate(()=>data.notes.find(n=>n.text.includes('not sure')).ask),true,'Undo puts it back on the pile');
+  T.section('A reason, where he can see it');
+  await page.evaluate(()=>{ const n=data.notes.find(x=>x.text.includes('call the bank'));
+    applyProp({id:'d0',kind:'file',note:n.id,ask:true,why:'Two different things in one note.'}); draw(); });
+  await H.sleep(300);
+  T.ok(await page.evaluate(()=>!!document.querySelector('#main .note .askdot')),'the card shows the reason');
+  await H.openNote(page,'call the bank'); await H.sleep(250);
+  T.eq(await page.textContent('#note-askwhy'),'Waiting on you: Two different things in one note.','and the open note says it in full');
+  await page.click('#note-type-grp>summary'); await page.click('#note-types [data-act="note-type"]:has-text("Idea")'); await H.sleep(250);
+  T.ok(await page.evaluate(()=>document.getElementById('note-askwhy').hidden),'filing it clears the line');
+  await page.click('#note-done'); await H.sleep(300);
+
   T.section('Suggestions, syncing and the copy Claude reads');
   await page.evaluate(()=>applyProp({id:'d1',kind:'file',note:data.notes.find(n=>n.text.includes('call the bank')).id,ask:true,why:'Two different things in one note.'}));
   T.eq(await page.evaluate(()=>{ const n=data.notes.find(x=>x.text.includes('call the bank')); return [n.ask,n.askWhy]; }),[true,'Two different things in one note.'],'a suggestion can put a note on the pile with a reason');

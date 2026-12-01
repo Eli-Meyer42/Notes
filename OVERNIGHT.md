@@ -226,3 +226,8 @@ whole App notes note rides along with it.
   two phrases joining, the pause ending it, the new preference keeping it alive through
   thirty seconds of silence, and the plain-words messages when the microphone is blocked or
   there is no connection.
+
+### 1 Dec — saying why something is waiting
+- A note on the To decide pile could carry a reason, but nothing ever showed it. The card now
+  shows it shortened, and the open note shows it in full above the text. Filing the note
+  clears it, as before.

@@ -130,7 +130,7 @@ Leaving the writing box with words in it keeps them as a real note typed **Draft
 
 ## To decide
 
-A note can carry `ask` (and `askWhy`). Those notes get a **To decide** tab beside Unsorted, and an amber edge on the card. Mark or unmark one from the press-and-hold menu; filing it by hand, from the note screen or from a suggestion, counts as deciding and clears the flag. A `file` suggestion may set `"ask": true` with a `why`, or `"ask": false`. Later this is where AI puts anything it is not sure about.
+A note can carry `ask` (and `askWhy`). Those notes get a **To decide** tab beside Unsorted, and an amber edge on the card. Mark or unmark one from the press-and-hold menu; filing it by hand, from the note screen or from a suggestion, counts as deciding and clears the flag. A `file` suggestion may set `"ask": true` with a `why`, or `"ask": false`. A reason shows on the card, shortened, and in full at the top of the open note. Later this is where AI puts anything it is not sure about.
 
 ## App notes
 
