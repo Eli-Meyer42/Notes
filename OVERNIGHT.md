@@ -182,3 +182,13 @@ whole App notes note rides along with it.
 - **Show the history.** The activity log, readable in the app, newest first, with a search
   box and Copy. Until now the only way to see it was to export a text file or ask me.
   (`checks/readout.js`, 18 checks.)
+
+### 1 Dec — the passphrase, from every angle
+- `checks/secure.js` (19 checks): what the app says before one is set, setting one, what
+  actually goes online (an encrypted blob with none of his words and no passphrase in it),
+  a second device with the wrong passphrase getting nothing and saying so, the same device
+  with the right one unlocking, and a device that has lost the key asking again.
+- One thing worth knowing, found while writing it: the key is kept in two places on the
+  phone, local storage and the browser's own database. Clearing one does not lose it, which
+  is why a reload after a browser tidy-up usually still works. Nothing to fix; it is the
+  storage shim doing its job.
