@@ -4,7 +4,7 @@ Everything is on the branch **overnight**. The live app has not changed: it is s
 Build 27 until you say otherwise. Nothing of yours was touched — no real notes, no originals,
 no Firebase data, no log repo. Every test ran against made-up notes on this machine.
 
-The branch ends at **Build 34**.
+The branch ends at **Build 38**, after a second night.
 
 ## 1. What was fixed
 
@@ -42,7 +42,7 @@ Honestly: nothing needed removing. I scanned for functions, values and page elem
 are never used again and the list came back empty. The duplication that is left is the kind
 where merging it would make the code harder to follow, not easier, so I left it alone.
 
-What I did add is a safety net: **26 test files, about 700 checks**, now living with the app
+What I did add is a safety net: **30 test files, about 850 checks**, now living with the app
 in `checks/`. They stand in for Firebase, the fonts, the microphone and GitHub, so a test can
 never reach anything real. All of them pass.
 
@@ -65,6 +65,22 @@ never reach anything real. All of them pass.
 - **Copy** and **Share** when you press and hold a note.
 - **Back to the top**, bottom left, once you are well down the list.
 
+Added on the second night:
+
+- **File as…** in the press-and-hold menu. The types open inside the menu, one tap files the
+  note, with an Undo. You can clear a pile without opening a single note.
+- **Rules the app offers you.** The rules screen watches how you file by hand and offers the
+  pattern back: "3 notes starting with *reflections* you filed as Thought — make that a
+  rule?" One tap writes it; "Not that one" is remembered and never asked again. It never
+  files anything itself and never writes a rule on its own.
+- **Each rule says how many notes it has caught**, or "nothing yet", so a rule that never
+  fires is obvious.
+- **Export notes as text** — every note written out to read, grouped by type, with dates and
+  labels. The backup file is still the one the app restores from; this one is for reading,
+  printing or sending on.
+- **Show the history** — the activity log, readable inside the app, newest first, with a
+  search box and Copy.
+
 ## 4. Decisions I made for you
 
 - **Every rewrite is off by default**, on the rules you already have and on new ones. You
@@ -77,13 +93,17 @@ never reach anything real. All of them pass.
 - **I kept the tests in the repo.** They are public, like the rest of it, and they contain no
   keys, no tokens and none of your notes.
 - **I did not touch the colours, the fonts or the shape of anything you already use.**
+- **The rule offers ask and nothing more.** No note is ever filed, and no rule ever written,
+  from a pattern you have not said yes to. The offers are worked out fresh from your notes
+  each time rather than kept as a growing picture of you — that is the "learns me without
+  having to keep learning me" you described.
 
 ## 5. Bigger things I did not build
 
 Written up in `PROPOSALS.md`: adding to an existing note by content matching, combining and
-splitting notes inside the app, rules that suggest themselves from how you file by hand,
-pictures and recordings and where they would live, a weekly note, and a screen that reads
-your own history back to you. Each one says why it is not a job for an unattended night.
+splitting notes inside the app, pictures and recordings and where they would live, and a
+weekly note. (Two things that were on that list — rules that suggest themselves, and reading
+your history back — turned out small enough to build, so they are in section 3 instead.) Each one says why it is not a job for an unattended night.
 
 ## 6. What needs you
 
@@ -103,7 +123,7 @@ On your phone, in the browser:
 2. Tap **Create pull request**, then **Create pull request** again on the next screen.
 3. Tap **Merge pull request**, then **Confirm merge**.
 4. Wait about a minute, then open the **[app](https://eli-meyer42.github.io/Notes/)** and
-   check the bottom of settings says **Build 34 · 30 Nov 2026**.
+   check the bottom of settings says **Build 38 · 1 Dec 2026**.
 
 If you would rather have it piece by piece, say so and I will split it into separate changes
 you can take one at a time.

@@ -38,15 +38,11 @@ the originals check honest: the lines must all still exist afterwards.
 This is the natural home for the draft idea he raised — a finished draft merging into an
 existing note, with a line saying where it came from.
 
-## 3. Rules that suggest themselves
+## 3. Rules that suggest themselves — built on the second night
 
-Every time he files a note by hand, the app sees a pattern it did not have a rule for. After
-three or four notes of the same shape (same words at the front, same type chosen), it could
-offer: "You have filed four notes starting with *reflections on* as Journal. Make that a
-rule?" One tap to accept, and the rule arrives already written.
-
-This is the part of "an app that learns me" that does not need AI and does not drift: the app
-never files by a pattern it noticed, it only ever asks.
+This one turned out small enough to do: the rules screen now offers a rule when three or
+more notes starting with the same word have all been filed the same way by hand. It only
+asks, and "not that one" is remembered. See the README.
 
 ## 4. Pictures, recordings and where they live
 
