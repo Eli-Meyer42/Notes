@@ -76,6 +76,22 @@ const {chromium,startServer,newDevice,makeCloud,T,H}=require('./harness');
   T.ok(await page.evaluate(()=>data.notes.filter(n=>n.was).length)<inTab.length,'settling one takes it off the tab');
   await page.click('#tabs .tab:has-text("All")'); await H.sleep(250);
 
+  T.section('Running the rules again');
+  await page.evaluate(()=>{ const t=Date.now();
+    data.notes.unshift({id:'u-rerun',text:'game notes: written before the rule changed anything',type:'',typeBy:'',rule:'',
+      labels:[],pinned:false,archived:false,trashed:false,ask:false,askWhy:'',was:'',chg:[],chgCut:'',created:t,updated:t,src:'typed'});
+    save(); draw(); });
+  T.eq(await page.evaluate(()=>typeName(data.notes.find(n=>/written before the rule/i.test(n.text)))),'Unsorted','a note sitting in Unsorted');
+  await page.click('#nav button[data-id="rules"]'); await H.sleep(350);
+  await page.click('[data-act="run-unsorted"]'); await H.sleep(500);
+  const r=await page.evaluate(()=>{ const n=data.notes.find(x=>/written before the rule/i.test(x.was||x.text)); return [typeName(n),!!n.was,n.chg]; });
+  T.eq(r[0],'Idea','running the rules files it');
+  T.ok(r[1],'and makes the same changes a new note would get');
+  T.ok(/changed too/.test(await H.toast(page)),'the message says so: '+await H.toast(page));
+  await page.click('#foot-act'); await H.sleep(400);
+  T.eq(await page.evaluate(()=>ui.tab),'changed','and “See them” goes straight to the Changed tab');
+  await page.evaluate(()=>{ ui.tab='all'; draw(); }); await page.click('#nav button[data-id="notes"]'); await H.sleep(300);
+
   T.section('The whole pile at once');
   await H.addNote(page,'game notes: batch one\nwith a second line');
   await H.addNote(page,'game notes: batch two\nwith a second line');

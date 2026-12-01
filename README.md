@@ -149,6 +149,7 @@ or **Back to what I wrote**. Settling either way clears `was`, so the note stops
 hand — at that point the words are his, not the rule's. The exact opening words that were cut
 are remembered in `chgCut`, so undoing and redoing that change keeps working even if the rule
 is later edited or deleted.
+Re-running the rules — on one note, or on the whole Unsorted pile — makes the same changes a new note would get, and says so, with a link straight to the Changed tab.
 How often each change is kept or undone is counted in `notes-v1-rwuse`, on the device only,
 and the rule editor shows it beside each option ("you usually undo this"). A **Changed** tab
 appears beside To decide while any note is still waiting to be settled, so a batch can be

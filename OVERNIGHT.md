@@ -231,3 +231,9 @@ whole App notes note rides along with it.
 - A note on the To decide pile could carry a reason, but nothing ever showed it. The card now
   shows it shortened, and the open note shows it in full above the text. Filing the note
   clears it, as before.
+
+### 1 Dec — re-running the rules does the same thing as saving
+- A gap: turning on a rewrite only affected notes saved afterwards. "Run rules on Unsorted
+  notes" and "Re-run rules" on a single note now make the same changes a new note would get,
+  recorded the same way so every one can be undone. The message says how many were changed
+  and offers to show them.

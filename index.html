@@ -716,7 +716,7 @@
     <div class="stack" id="links"></div>
   </details>
 
-  <p class="buildstamp" id="build">Build 40</p>
+  <p class="buildstamp" id="build">Build 41</p>
 </div>
 
 <script src="https://www.gstatic.com/firebasejs/12.11.0/firebase-app-compat.js"></script>
@@ -729,7 +729,7 @@ const APP={
   title:   'Notes',               // shown in the header
   key:     'notes-v1',            // local storage key, unique per app
   dbPath:  'notes/main',          // Firebase branch, unique per app
-  build:   'Build 40 · 1 Dec 2026',
+  build:   'Build 41 · 1 Dec 2026',
   links:[                         // shown in settings
     {label:'Stored data',       url:'https://console.firebase.google.com/project/shopping-eb9b3/database/shopping-eb9b3-default-rtdb/data/~2Fnotes~2Fmain'},
     {label:'Firebase console',  url:'https://console.firebase.google.com/project/shopping-eb9b3/overview'},
@@ -1228,13 +1228,14 @@ function tryNote(){
 }
 function runUnsorted(){
   const pool=unsortedPool(), now=Date.now(); let hit=0;
-  pool.forEach(n=>{ const c=classify(n.text); if(c){ fileByRule(n,c); n.updated=now; hit++; } });
+  let changed=0;
+  pool.forEach(n=>{ const c=classify(n.text); if(c){ fileByRule(n,c); applyRewrite(n,c); if(n.was) changed++; n.updated=now; hit++; } });
   if(hit) save();
   draw();
   const left=pool.length-hit;
-  log('run-rules','sorted='+hit+' left='+left);
-  flash(hit?'Sorted '+plural(hit,'note','notes')+'. '+(left?left+' still Unsorted.':'Nothing left Unsorted.')
-           :'No rule matches any Unsorted note yet.');
+  log('run-rules','sorted='+hit+' left='+left+(changed?' changed='+changed:''));
+  flash(hit?'Sorted '+plural(hit,'note','notes')+'. '+(changed?plural(changed,'note was','notes were')+' changed too. ':'')+(left?left+' still Unsorted.':'Nothing left Unsorted.')
+           :'No rule matches any Unsorted note yet.',changed?'See them':'',changed?()=>{ ui.tab='changed'; draw(); window.scrollTo(0,0); }:null);
 }
 function moveRule(id,dir){
   const rs=liveRules(), i=rs.findIndex(r=>r.id===id), j=i+dir;
@@ -1646,9 +1647,9 @@ $('note-done').addEventListener('click',closeSheets);
 $('note-rerun').addEventListener('click',()=>{
   const n=noteById(cur); if(!n||n.trashed) return;
   commitNoteText();
-  const c=classify(n.text); fileByRule(n,c); n.updated=Date.now(); save(); fillNote(false);
+  const c=classify(n.text); fileByRule(n,c); if(!n.was) applyRewrite(n,c); n.updated=Date.now(); save(); fillNote(false);
   log('note-rerun','"'+clip(n.text,40)+'" → '+typeName(n)+(c?' by rule '+c.n:''));
-  flash(c?'Rule '+c.n+' files this as '+c.type.name+'.':'No rule matches, so it stays Unsorted.');
+  flash(c?'Rule '+c.n+' files this as '+c.type.name+'.'+(n.was?' It changed the note too — see Changed below.':''):'No rule matches, so it stays Unsorted.');
 });
 $('note-newlabel-add').addEventListener('click',addNoteLabel);
 $('note-newlabel').addEventListener('keydown',e=>{ if(e.key==='Enter'){ e.preventDefault(); addNoteLabel(); } });
