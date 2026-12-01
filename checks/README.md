@@ -34,6 +34,7 @@ Firebase, Google Fonts, the speech recogniser and the GitHub API, so nothing lea
 | a11y.js | names on every control, keyboard, dialogs, big text, reduced motion |
 | perf.js | how it holds up at 100, 500 and 1,000 notes |
 | firstrun.js | what someone sees the very first time |
+| voice.js | dictation: hearing, pausing, keeping the microphone open, and what goes wrong |
 | ideas.js | the rules the app offers from how he files by hand |
 | secure.js | the passphrase: setting it, the wrong one, losing it, and what the cloud actually holds |
 | readout.js | writing the notes out to read, and the history inside the app |

@@ -216,3 +216,13 @@ whole App notes note rides along with it.
   notes each time rather than kept as a growing model of him.
 - `checks/ideas.js` (18 checks), including that it waits for three, ignores stop words,
   skips rules he already has, and that saying no sticks.
+
+### 1 Dec — dictation that waits while he thinks
+- Dictation stopped after four seconds of quiet. His longest notes are spoken reflections
+  with thinking in the middle of them, so Settings → Dictation now has **Keep listening
+  until I tap the microphone**. Off by default, because stopping on its own is the right
+  behaviour for a quick note; on, it will wait as long as he likes.
+- `checks/voice.js` (20 checks): hearing a phrase, the half-heard line showing as it goes,
+  two phrases joining, the pause ending it, the new preference keeping it alive through
+  thirty seconds of silence, and the plain-words messages when the microphone is blocked or
+  there is no connection.

@@ -641,7 +641,9 @@
   </details>
 
   <details class="grp"><summary>Dictation</summary>
-    <label class="check" style="margin-top:0"><input type="checkbox" id="pref-autovoice"><span>Save a dictated note by itself after a pause</span></label>
+    <label class="check" style="margin-top:0"><input type="checkbox" id="pref-holdmic"><span>Keep listening until I tap the microphone</span></label>
+    <p class="hint">Otherwise it stops after a few seconds of quiet, which can cut a long thought short.</p>
+    <label class="check"><input type="checkbox" id="pref-autovoice"><span>Save a dictated note by itself after a pause</span></label>
   </details>
 
   <details class="grp"><summary>Claude</summary>
@@ -711,7 +713,7 @@
     <div class="stack" id="links"></div>
   </details>
 
-  <p class="buildstamp" id="build">Build 38</p>
+  <p class="buildstamp" id="build">Build 39</p>
 </div>
 
 <script src="https://www.gstatic.com/firebasejs/12.11.0/firebase-app-compat.js"></script>
@@ -724,7 +726,7 @@ const APP={
   title:   'Notes',               // shown in the header
   key:     'notes-v1',            // local storage key, unique per app
   dbPath:  'notes/main',          // Firebase branch, unique per app
-  build:   'Build 38 · 1 Dec 2026',
+  build:   'Build 39 · 1 Dec 2026',
   links:[                         // shown in settings
     {label:'Stored data',       url:'https://console.firebase.google.com/project/shopping-eb9b3/database/shopping-eb9b3-default-rtdb/data/~2Fnotes~2Fmain'},
     {label:'Firebase console',  url:'https://console.firebase.google.com/project/shopping-eb9b3/overview'},
@@ -781,7 +783,7 @@ function seedState(u){
   };
 }
 let data=seedState(0);
-let prefs={layout:'grid',autoVoice:false,sort:'new'};      // this device only
+let prefs={layout:'grid',autoVoice:false,holdMic:false,sort:'new'};      // this device only
 let draft='';                                    // unsaved text in the new-note box, this device only
 const ui={view:'notes',tab:'all',arch:'archived',otab:'all',label:'',q:'',searching:false};
 
@@ -1448,7 +1450,10 @@ function startVoice(){
   if(listening) return;
   listening=true; heardAny=false; heardAt=Date.now(); micUI(true); log('voice','start');
   spawnRec();
-  quietT=setInterval(()=>{ if(Date.now()-heardAt>(heardAny?QUIET_MS:QUIET_FIRST_MS)) stopVoice(true); },400);
+  quietT=setInterval(()=>{                       /* thinking mid-sentence should not end the recording */
+    if(prefs.holdMic) return;
+    if(Date.now()-heardAt>(heardAny?QUIET_MS:QUIET_FIRST_MS)) stopVoice(true);
+  },400);
 }
 function spawnRec(){
   try{
@@ -2439,8 +2444,12 @@ function savePrefs(){ try{ STORE.set(PREF_KEY,JSON.stringify(prefs)); }catch(e){
 function drawPrefs(){
   Array.prototype.forEach.call($('seg-layout').children,b=>b.classList.toggle('on',b.dataset.id===prefs.layout));
   $('pref-autovoice').checked=!!prefs.autoVoice;
+  $('pref-holdmic').checked=!!prefs.holdMic;
+  $('pref-autovoice').closest('.check').hidden=!!prefs.holdMic;
 }
 $('pref-autovoice').addEventListener('change',()=>{ prefs.autoVoice=$('pref-autovoice').checked; savePrefs(); });
+$('pref-holdmic').addEventListener('change',()=>{ prefs.holdMic=$('pref-holdmic').checked; savePrefs(); drawPrefs();
+  log('pref','keep listening: '+(prefs.holdMic?'on':'off')); });
 
 /* ============================================================
    PLUMBING — storage, activity log, sync, backup.

@@ -164,6 +164,13 @@ can share; if sharing fails the note is copied instead, and backing out of the s
 says nothing. **Back to the top** appears at the bottom left once the list is 1,200px deep,
 clear of the + button, and hides itself again at the top or under an open sheet.
 
+## Dictation
+
+It stops after four seconds of quiet (eight before the first words), which cuts a long
+spoken thought short. Settings → Dictation now offers **Keep listening until I tap the
+microphone**, which turns that off entirely; while it is on, the save-after-a-pause option
+steps aside, because there is no pause to save on.
+
 ## Rules the app offers
 
 The rules screen reads how notes have been filed **by hand** and offers the pattern back:
