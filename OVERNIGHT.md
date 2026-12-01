@@ -248,3 +248,8 @@ whole App notes note rides along with it.
   tick box in it (exactly what the "make the lines tick boxes" change produces on a short
   note) showed the raw `- [ ]` characters on the card. Any note with tick boxes now draws
   them properly, and they can be ticked from the card like any other.
+
+### 1 Dec — a finished draft is just a note
+- Finishing a draft filed it by rule but skipped the rewriting, so the same words saved
+  straight away and saved through a draft came out differently. They now go through exactly
+  the same path.

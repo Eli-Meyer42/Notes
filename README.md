@@ -126,7 +126,7 @@ A line of an original counts as still there when a live note holds it word for w
 
 ## Drafts
 
-Leaving the writing box with words in it keeps them as a real note typed **Draft**, so a draft is in the list and syncs like anything else. Tapping that note (or **Continue draft**, in the box and in the press-and-hold menu) reopens the writing box on it. Saving re-files it by the rules and it stops being a draft; Discard trashes it, with an Undo.
+Leaving the writing box with words in it keeps them as a real note typed **Draft**, so a draft is in the list and syncs like anything else. Tapping that note (or **Continue draft**, in the box and in the press-and-hold menu) reopens the writing box on it. Saving re-files it by the rules — and lets them change it, like any other note — and it stops being a draft; Discard trashes it, with an Undo.
 
 ## To decide
 

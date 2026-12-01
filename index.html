@@ -716,7 +716,7 @@
     <div class="stack" id="links"></div>
   </details>
 
-  <p class="buildstamp" id="build">Build 42</p>
+  <p class="buildstamp" id="build">Build 43</p>
 </div>
 
 <script src="https://www.gstatic.com/firebasejs/12.11.0/firebase-app-compat.js"></script>
@@ -729,7 +729,7 @@ const APP={
   title:   'Notes',               // shown in the header
   key:     'notes-v1',            // local storage key, unique per app
   dbPath:  'notes/main',          // Firebase branch, unique per app
-  build:   'Build 42 · 1 Dec 2026',
+  build:   'Build 43 · 1 Dec 2026',
   links:[                         // shown in settings
     {label:'Stored data',       url:'https://console.firebase.google.com/project/shopping-eb9b3/database/shopping-eb9b3-default-rtdb/data/~2Fnotes~2Fmain'},
     {label:'Firebase console',  url:'https://console.firebase.google.com/project/shopping-eb9b3/overview'},
@@ -1368,7 +1368,7 @@ function saveComposer(){
   if(isDraft(n)){                               /* a finished draft stops being a draft and files itself */
     n.text=text; n.updated=Date.now(); n.src=voiceUsed?'voice':n.src;
     if(cmpHand!=null&&typeById(cmpHand)){ n.type=cmpHand; n.typeBy='hand'; n.rule=''; }
-    else fileByRule(n,classify(text));
+    else{ const c=classify(text); fileByRule(n,c); applyRewrite(n,c); }   /* a finished draft is treated like any new note */
   }else n=addNote(text,voiceUsed?'voice':'typed',cmpHand);
   const t=typeOf(n);
   cmpDraft=''; save(); setDraft(''); ta.value='';
