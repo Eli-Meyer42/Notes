@@ -12,8 +12,8 @@ then build the features already on the list plus small ideas of my own.
 - A commit after every finished piece of work.
 
 ## Next step
-Second night: refresh SUMMARY.md for everything since Build 34, take a last look at the new
-screens in both palettes, then keep looping.
+Everything through Build 41 is committed, pushed and documented; 781 checks pass. Looping:
+keep testing and polishing until he is back.
 
 ## Plan
 1. **Understand** — read it all, write the map below.
@@ -237,3 +237,7 @@ whole App notes note rides along with it.
   notes" and "Re-run rules" on a single note now make the same changes a new note would get,
   recorded the same way so every one can be undone. The message says how many were changed
   and offers to show them.
+
+### 1 Dec — the whole suite, again
+- 29 test files, **781 checks, nothing failing**, plus the static pass over the page itself.
+  SUMMARY.md brought up to date for Build 41.

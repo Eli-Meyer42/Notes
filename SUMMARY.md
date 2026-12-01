@@ -4,7 +4,7 @@ Everything is on the branch **overnight**. The live app has not changed: it is s
 Build 27 until you say otherwise. Nothing of yours was touched — no real notes, no originals,
 no Firebase data, no log repo. Every test ran against made-up notes on this machine.
 
-The branch ends at **Build 38**, after a second night.
+The branch ends at **Build 41**, after two nights.
 
 ## 1. What was fixed
 
@@ -42,7 +42,7 @@ Honestly: nothing needed removing. I scanned for functions, values and page elem
 are never used again and the list came back empty. The duplication that is left is the kind
 where merging it would make the code harder to follow, not easier, so I left it alone.
 
-What I did add is a safety net: **30 test files, about 850 checks**, now living with the app
+What I did add is a safety net: **29 test files, 781 checks**, now living with the app
 in `checks/`. They stand in for Firebase, the fonts, the microphone and GitHub, so a test can
 never reach anything real. All of them pass.
 
@@ -80,6 +80,12 @@ Added on the second night:
   printing or sending on.
 - **Show the history** — the activity log, readable inside the app, newest first, with a
   search box and Copy.
+- **Dictation can keep listening** until you tap the microphone, instead of stopping after
+  four seconds of quiet. Off by default; Settings → Dictation.
+- **A note waiting on a decision can say why**, on the card and at the top of the note.
+- **Re-running the rules now does the same thing as saving.** Before, turning on a rewrite
+  only affected new notes; "Run rules on Unsorted notes" and "Re-run rules" now make the same
+  changes, all undoable, and offer to show you them.
 
 ## 4. Decisions I made for you
 
