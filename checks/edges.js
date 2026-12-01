@@ -36,6 +36,12 @@ const LONG='One very long line. '.repeat(400);
   await page.click('#main .note:has-text("Packing") .ck'); await H.sleep(400);
   T.ok(!(await H.note(page,'Packing')).text.includes('[x] passport'),'tapping again unticks it');
 
+  await H.addNote(page,'One plain line about the week\n- [ ] and one thing to do about it');
+  T.ok(await page.evaluate(()=>{ const c=Array.from(document.querySelectorAll('#main .note')).find(e=>/plain line about the week/.test(e.textContent));
+    return !!c&&!!c.querySelector('.ck input[type=checkbox]')&&!/\[ \]/.test(c.textContent); }),'a tick box inside a note that is not a list still shows as a tick box');
+  await page.click('#main .note:has-text("plain line about the week") .ck'); await H.sleep(400);
+  T.ok((await H.note(page,'One plain line')).text.includes('[x]'),'and ticking it works');
+
   T.section('Links');
   await H.addNote(page,'Lol spreadsheet https://docs.google.com/spreadsheets/d/abc123/edit for the splinter numbers');
   T.eq((await H.note(page,'Lol spreadsheet')).type,'Link','the link rule files a note with a link in it');

@@ -241,3 +241,10 @@ whole App notes note rides along with it.
 ### 1 Dec — the whole suite, again
 - 29 test files, **781 checks, nothing failing**, plus the static pass over the page itself.
   SUMMARY.md brought up to date for Build 41.
+
+### 1 Dec — a look at the screens, and one thing it caught
+- Screenshotted the list, the Changed panel and settings in both palettes at phone size.
+  Everything reads well, and one real fault showed up: a note that is not a list but has a
+  tick box in it (exactly what the "make the lines tick boxes" change produces on a short
+  note) showed the raw `- [ ]` characters on the card. Any note with tick boxes now draws
+  them properly, and they can be ticked from the card like any other.

@@ -716,7 +716,7 @@
     <div class="stack" id="links"></div>
   </details>
 
-  <p class="buildstamp" id="build">Build 41</p>
+  <p class="buildstamp" id="build">Build 42</p>
 </div>
 
 <script src="https://www.gstatic.com/firebasejs/12.11.0/firebase-app-compat.js"></script>
@@ -729,7 +729,7 @@ const APP={
   title:   'Notes',               // shown in the header
   key:     'notes-v1',            // local storage key, unique per app
   dbPath:  'notes/main',          // Firebase branch, unique per app
-  build:   'Build 41 · 1 Dec 2026',
+  build:   'Build 42 · 1 Dec 2026',
   links:[                         // shown in settings
     {label:'Stored data',       url:'https://console.firebase.google.com/project/shopping-eb9b3/database/shopping-eb9b3-default-rtdb/data/~2Fnotes~2Fmain'},
     {label:'Firebase console',  url:'https://console.firebase.google.com/project/shopping-eb9b3/overview'},
@@ -1074,7 +1074,8 @@ function drawTabs(){
 
 /* ---- note cards ---- */
 function bodyHTML(n){
-  if(!isChecklist(n.text)){
+  /* any note with tick boxes in it shows them as tick boxes, not as the characters he typed */
+  if(!isChecklist(n.text)&&!n.text.split('\n').some(parseCheck)){
     return '<div class="ntext">'+esc(n.text.length>700?n.text.slice(0,700)+'…':n.text)+'</div>';
   }
   const lines=n.text.split('\n'), max=12; let h='<div class="nlist">';
