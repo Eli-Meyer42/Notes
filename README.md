@@ -162,6 +162,16 @@ can share; if sharing fails the note is copied instead, and backing out of the s
 says nothing. **Back to the top** appears at the bottom left once the list is 1,200px deep,
 clear of the + button, and hides itself again at the top or under an open sheet.
 
+## Reading things back
+
+**Export notes as text** writes every live note to a readable `.md` — grouped by type, each
+with its date, its state and its labels, Hebrew and tick boxes intact. It is for reading,
+printing or sending on; the backup file is still the one the app restores from.
+
+**Show the history** opens the activity log inside the app, newest first, with a box to
+search it and a Copy button. It reads what is already kept on the phone and adds nothing to
+what syncs.
+
 ## Dark mode
 
 The palette is all CSS variables, so night mode is one `@media (prefers-color-scheme:dark)`

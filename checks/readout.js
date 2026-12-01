@@ -1,0 +1,53 @@
+// Writing the notes out to read, and reading the history inside the app.
+const {chromium,startServer,newDevice,makeCloud,T,H}=require('./harness');
+const fs=require('fs');
+(async()=>{ try{ const srv=await startServer(); const b=await chromium.launch({executablePath:'/usr/bin/google-chrome'});
+  const dev=await newDevice(b,{cloud:makeCloud(),context:{viewport:{width:384,height:832}}}), page=dev.page; page.__folded=true;
+  const grp=async name=>{ await page.click('#gear'); await page.waitForSelector('#sheet-set.on'); await H.sleep(300);
+    await page.click('#sheet-set details.grp>summary:has-text("'+name+'")'); await H.sleep(250); };
+  await H.open(page);
+
+  T.section('Notes written out to read');
+  await grp('History'); await page.click('#exp-read'); await H.sleep(300);
+  T.eq(await H.toast(page),'No notes to write out yet.','with no notes it says so');
+  await H.close(page);
+  await H.addNote(page,'idea plant something in the spring');
+  await H.addNote(page,'todo call the bank about the blocked card');
+  await H.addNote(page,'Packing\n- [ ] passport\n- [x] charger');
+  await H.addNote(page,'זה פתק בעברית');
+  await page.evaluate(()=>{ const n=data.notes.find(x=>/plant something/.test(x.text)); n.pinned=true; n.labels=[addLabel('Garden').id]; save(); });
+  await grp('History');
+  const dl=page.waitForEvent('download'); await page.click('#exp-read'); const f=await dl;
+  T.ok(/notes\.md$/.test(f.suggestedFilename()),'it downloads a readable file: '+f.suggestedFilename());
+  await f.saveAs('/tmp/notes.md'); const txt=fs.readFileSync('/tmp/notes.md','utf8');
+  T.ok(txt.startsWith('Notes\n====='),'it starts with a title');
+  T.ok(/## Idea  \(1\)/.test(txt)&&/## To-do  \(1\)/.test(txt)&&/## List  \(1\)/.test(txt),'the notes are grouped by type with counts');
+  T.ok(/pinned/.test(txt)&&/Garden/.test(txt),'each note carries its date, its state and its labels');
+  T.ok(txt.includes('זה פתק בעברית'),'Hebrew comes through');
+  T.ok(txt.includes('- [ ] passport'),'and tick boxes stay as they are');
+  T.eq(await H.toast(page),'4 notes written out.','and it says how many');
+  await H.close(page);
+
+  T.section('The history, in the app');
+  await grp('History'); await page.click('#see-log'); await page.waitForSelector('#sheet-log.on'); await H.sleep(300);
+  const rows=()=>page.evaluate(()=>Array.from(document.querySelectorAll('#log-list .logrow span')).map(e=>e.textContent));
+  T.ok((await rows()).length>5,'it lists what the app has been doing ('+(await rows()).length+' lines)');
+  T.ok(/newest first/.test(await page.textContent('#log-count')),'newest first: '+await page.textContent('#log-count'));
+  T.ok(await page.evaluate(()=>{ const r=document.querySelectorAll('#log-list .logrow'); return r.length>1&&actlog.length>1; }),'with a line per entry');
+  await page.screenshot({path:'/tmp/logview.png'});
+  await page.fill('#log-q','blocked card'); await H.sleep(350);
+  const found=await rows();
+  T.ok(found.length&&found.every(t=>/blocked card/i.test(t)),'the search box narrows it to '+found.length+' line(s)');
+  await page.fill('#log-q','zzzznothing'); await H.sleep(350);
+  T.ok(/Nothing matches/.test(await page.textContent('#log-list')),'and says so when nothing matches');
+  await page.fill('#log-q',''); await H.sleep(300);
+  T.ok((await rows()).length>5,'clearing it brings everything back');
+  T.ok(await page.evaluate(()=>!document.getElementById('log-list').textContent.includes('shop-ai-1')),'no key or token is anywhere in it');
+  await page.keyboard.press('Escape'); await H.sleep(300);
+  T.eq(await H.sheet(page),null,'Escape closes it');
+
+  T.section('It does not get in the way');
+  T.ok(await page.evaluate(()=>!JSON.stringify(snap()).includes('logrow')),'the viewer adds nothing to what syncs');
+  T.eq(dev.errors,[],'no page errors');
+  console.log('\n'+T.pass+' passed, '+T.fail+' failed'); await b.close(); srv.close(); process.exit(0);
+ }catch(e){ console.log('THREW '+e.message.split('\n').slice(0,4).join(' | ')); process.exit(1); } })();

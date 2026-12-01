@@ -12,8 +12,8 @@ then build the features already on the list plus small ideas of my own.
 - A commit after every finished piece of work.
 
 ## Next step
-Second night (1 Dec): build a readable export and an in-app history viewer, then keep testing
-the corners that have no checks yet (passphrase flows, dictation, the originals screen).
+Second night: keep testing the corners that have no checks yet — the passphrase flows,
+dictation, and the originals screen — then polish whatever that turns up.
 
 ## Plan
 1. **Understand** — read it all, write the map below.
@@ -174,3 +174,11 @@ whole App notes note rides along with it.
 - **Keep them all** and **Put them all back** at the top of the Changed tab, each with a
   single Undo that restores every note it touched. Opening ten notes one at a time to agree
   with all of them is not a review, it is a chore.
+
+### 1 Dec — reading things back
+- **Export notes as text.** The backup file is JSON for the app; this writes the notes out to
+  read: grouped by type with counts, each note with its date, state and labels, Hebrew and
+  tick boxes untouched. For printing, sending on, or just looking at the whole pile.
+- **Show the history.** The activity log, readable in the app, newest first, with a search
+  box and Copy. Until now the only way to see it was to export a text file or ask me.
+  (`checks/readout.js`, 18 checks.)
