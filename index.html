@@ -835,7 +835,7 @@ const APP={
   title:   'Notes',               // shown in the header
   key:     'notes-v1',            // local storage key, unique per app
   dbPath:  'notes/main',          // Firebase branch, unique per app
-  build:   'Build 57 · 4 Dec 2026',
+  build:   'Build 58 · 4 Dec 2026',
   links:[                         // shown in settings
     {label:'Stored data',       url:'https://console.firebase.google.com/project/shopping-eb9b3/database/shopping-eb9b3-default-rtdb/data/~2Fnotes~2Fmain'},
     {label:'Firebase console',  url:'https://console.firebase.google.com/project/shopping-eb9b3/overview'},
@@ -3271,10 +3271,14 @@ function aiItems(d,n){
   const out=[], why=String(d.why||'').replace(/\s+/g,' ').trim().slice(0,200);
   const type=aiTypeName(d.type), labels=aiLabelNames(d.labels);
   if(d.ask===true){ out.push({id:aiId(),src:'ai',kind:'file',note:n.id,ask:true,why:why||'It is not clear where this one goes.'}); return out; }
-  const parts=arr(d.split).map(x=>String(x).trim()).filter(x=>x.length>2);
+  let parts=arr(d.split).map(x=>String(x).trim()).filter(x=>x.length>2);
+  const todosEarly=arr(d.todos).map(x=>String(x).trim()).filter(x=>x.length>2).slice(0,6);
+  /* "call the plumber and book the car" is two to-dos, not one to-do with two jobs in it */
+  if(!parts.length&&lc(type)==='to-do'&&todosEarly.length>1) parts=todosEarly;
   const target=d.combine?noteById(String(d.combine).replace(/[\[\]]/g,'').trim()):null;
   if(parts.length>1){
-    out.push({id:aiId(),src:'ai',kind:'split',note:n.id,parts:parts,type:type||undefined,labels:labels.length?labels:undefined,why:why});
+    out.push({id:aiId(),src:'ai',kind:'split',note:n.id,parts:parts,type:type||undefined,
+      partTypes:type?parts.map(()=>type):undefined,labels:labels.length?labels:undefined,why:why});
   }else if(target&&target.id!==n.id&&!target.trashed){
     const lead=isDraft(n)?'Continued from a draft:':'';
     out.push({id:aiId(),src:'ai',kind:'combine',sources:[target.id,n.id],
@@ -3286,8 +3290,8 @@ function aiItems(d,n){
     if(sane) out.push({id:aiId(),src:'ai',kind:'edit',note:n.id,text:tidy,type:type||undefined,labels:labels.length?labels:undefined,why:why});
     else if(type||labels.length) out.push({id:aiId(),src:'ai',kind:'file',note:n.id,type:type||undefined,labels:labels.length?labels:undefined,ask:false,why:why});
   }
-  const todos=arr(d.todos).map(x=>String(x).trim()).filter(x=>x.length>2).slice(0,6);
-  if(todos.length&&lc(type||typeName(n))!=='to-do') out.push({id:aiId(),src:'ai',kind:'todo',note:n.id,todos:todos,why:why});
+  if(todosEarly.length&&lc(type||typeName(n))!=='to-do'&&parts!==todosEarly)
+    out.push({id:aiId(),src:'ai',kind:'todo',note:n.id,todos:todosEarly,why:why});
   return out;
 }
 

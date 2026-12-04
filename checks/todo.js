@@ -64,6 +64,20 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
   T.eq(await H.sheet(page),'sheet-note','the note opens');
   await page.evaluate(()=>closeSheets()); await sleep(250);
 
+  T.section('One dictation with two jobs in it becomes two to-dos');
+  await page.evaluate(async()=>{ aiKey='sk-ant-test0000'; await STORE.set(AI_KEY,aiKey); setAuto(false); setDial('auto'); });
+  dev.ai.reply=JSON.stringify({d:[{n:1,type:'To-do',
+    todos:['Call the plumber about the leak under the sink','Book the car in before the trip'],
+    why:'Two separate jobs.'}]});
+  await page.evaluate(()=>{ const n=addNote('need to call the plumber about the leak under the sink and book the car in before the trip','voice',null);
+    n.type=''; n.typeBy=''; save(); return aiRun([n],'two jobs'); });
+  await sleep(900); await toTab();
+  const two=(await rows()).map(r=>r.text);
+  T.ok(two.includes('Call the plumber about the leak under the sink'),'the first job is its own to-do');
+  T.ok(two.includes('Book the car in before the trip'),'and so is the second');
+  T.ok(!two.some(t=>/plumber.*book the car/.test(t)),'the run-on dictation is not left as one to-do with both in it');
+  await page.evaluate(()=>setDial('ask'));
+
   T.section('A to-do the AI pulled out of a note says where it came from');
   await page.evaluate(()=>{ const src=addNote('long journal entry about the week','typed',addType('Journal').id);
     const n=addNote('Ring the dentist back','typed',todoType().id); n.from=src.id; n.typeBy='ai'; save(); draw(); }); await sleep(300);
