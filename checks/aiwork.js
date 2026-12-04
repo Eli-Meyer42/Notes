@@ -170,6 +170,20 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
   T.eq(dev.ai.calls[n400+1].body.messages[0].content[0].cache_control,undefined,'and the second had none');
   dev.ai.fail=null;
 
+  T.section('Too many requests at once');
+  await clear(); await seed('a note sent while the stand-in is rate limiting');
+  let tries=0;
+  const realFail={status:429,message:'rate limit'};
+  dev.ai.reply=JSON.stringify({d:[{n:1,type:'Idea',why:'An idea.'}]});
+  dev.ai.fail=realFail;
+  const nBefore=dev.ai.calls.length;
+  const p=page.evaluate(()=>aiRun(unsortedPool(),'rate limited').catch(e=>({err:e.message})));
+  await sleep(1200); dev.ai.fail=null;         /* it comes back up while the app is waiting */
+  await p; await sleep(400);
+  T.ok(dev.ai.calls.length>=nBefore+2,'being told to slow down means waiting and asking once more, not giving up');
+  T.eq(await page.evaluate(()=>aiPending().length),1,'and the note is sorted on the second try');
+  await clear();
+
   T.section('When it goes wrong it says so in plain words');
   await clear();
   await page.evaluate(()=>{ aiMeter={cin:0,cout:0,ccache:0,calls:0,notes:0,month:aiMonth()}; aiMeterSave(); });
@@ -200,6 +214,6 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
   const n2=dev.ai.calls.length;
   await page.evaluate(()=>aiRun(unsortedPool(),'x').catch(()=>{})); await sleep(600);
   T.eq(dev.ai.calls.length,n2,'with no key saved, nothing is sent at all');
-  T.eq(dev.errors.filter(e=>!/40[01] \((Unauthorized|Bad Request)\)/.test(e)),[],'no page errors (the stand-in\u2019s refusals aside)');
+  T.eq(dev.errors.filter(e=>!/(40[01]|429) \((Unauthorized|Bad Request|Too Many Requests)\)/.test(e)),[],'no page errors (the stand-in\u2019s refusals aside)');
   console.log('\n'+T.pass+' passed, '+T.fail+' failed'); await b.close(); srv.close(); process.exit(T.fail?1:0);
  }catch(e){ console.log('THREW '+e.message.split('\n').slice(0,5).join(' | ')); process.exit(1); } })();

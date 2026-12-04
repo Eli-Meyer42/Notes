@@ -835,7 +835,7 @@ const APP={
   title:   'Notes',               // shown in the header
   key:     'notes-v1',            // local storage key, unique per app
   dbPath:  'notes/main',          // Firebase branch, unique per app
-  build:   'Build 60 · 4 Dec 2026',
+  build:   'Build 61 · 4 Dec 2026',
   links:[                         // shown in settings
     {label:'Stored data',       url:'https://console.firebase.google.com/project/shopping-eb9b3/database/shopping-eb9b3-default-rtdb/data/~2Fnotes~2Fmain'},
     {label:'Firebase console',  url:'https://console.firebase.google.com/project/shopping-eb9b3/overview'},
@@ -3224,7 +3224,7 @@ const AI_CACHE_MIN=4000;                   /* characters of instructions plus br
 const aiWorthCaching=(system,blocks)=>(String(system).length+blocks.filter(b=>b.cache).reduce((n,b)=>n+b.text.length,0))>=AI_CACHE_MIN;
 
 /* The one place a request goes out. Everything else here hands it a batch. */
-async function aiCall(system,blocks,maxTokens,noCache){
+async function aiCall(system,blocks,maxTokens,noCache,noWait){
   if(!aiKey) throw new Error('no key saved');
   const mark=!noCache&&aiWorthCaching(system,blocks);
   const body={model:AI_MODEL,max_tokens:maxTokens||1200,
@@ -3237,6 +3237,12 @@ async function aiCall(system,blocks,maxTokens,noCache){
   if(!r.ok&&r.status===400&&mark&&!noCache){      /* if caching is ever refused, ask again plainly rather than failing */
     log('ai','the request was refused with the cache marks on, asking again without them');
     return aiCall(system,blocks,maxTokens,true);
+  }
+  if(!r.ok&&(r.status===429||r.status>=500)&&!noWait){
+    const wait=Math.min(20000,1000*(+r.headers.get('retry-after')||4));
+    log('ai','Anthropic said '+r.status+', waiting '+Math.round(wait/1000)+'s and asking once more');
+    await new Promise(go=>setTimeout(go,wait));
+    return aiCall(system,blocks,maxTokens,noCache,true);
   }
   if(!r.ok){
     const m=(j&&j.error&&j.error.message)||'';
@@ -3514,7 +3520,9 @@ async function aiOne(id){
   flash('Asking the AI about this note…');
   try{
     const r=await aiRun([n],'one note');
-    if(r.asked) openProps(); else flash(aiLast||'Nothing to change.');
+    if(r.asked) openProps();
+    else if(r.trouble) flash('The AI couldn’t answer: '+r.trouble);
+    else flash('The AI would leave this one as it is.');
   }catch(e){ flash('The AI couldn’t answer: '+aiFriendly(e)); log('ERROR','ai one note: '+(e&&e.message)); }
 }
 /* A correction is the most useful example there is, so it goes straight into
