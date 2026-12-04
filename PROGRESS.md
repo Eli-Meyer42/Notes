@@ -37,12 +37,12 @@ Eli is away ~30 hours with no phone. Every finished task gets a commit and a pus
 - [ ] 7. Combining: the AI proposes merging a note into one he already has, and it happens in-app.
       Includes the thing he asked me to remember — a finished draft merging into an existing note
       with a line saying it was connected
-- [ ] 8. To-dos buried inside other notes get pulled out onto the to-do list
+- [x] 8. To-dos buried inside other notes get pulled out onto the to-do list
 - [x] 9. Token and cost counter in Settings, so AI spend can never quietly get out of hand
 - [x] 10. Prompt caching on the brief, so a batch pays for it once
 
 ### Looks and the to-do list
-- [ ] 11. To-do list screen worth using: tick off, group, reorder, what's done, what's next
+- [x] 11. To-do list screen worth using: tick off, group, reorder, what's done, what's next
 - [ ] 12. Visual pass over the whole app — keeps its own identity, just much better made
 - [ ] 13. Empty states, dark mode, 384px phone width checked throughout
 

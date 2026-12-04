@@ -346,6 +346,36 @@
   .chgrow button{border:1px solid var(--line);background:var(--surface);border-radius:9px;padding:7px 12px;
     font-size:13px;font-family:inherit;color:var(--soft);cursor:pointer;flex:none;}
   .chgrow button.on{border-color:var(--accent);color:var(--accent);font-weight:600;}
+  .tdadd{display:flex;gap:8px;margin:0 0 16px;}
+  .tdadd input{flex:1;min-width:0;}
+  .tdadd .btn{flex:none;}
+  .tdlist{display:flex;flex-direction:column;gap:2px;}
+  .td{display:grid;grid-template-columns:auto 1fr;gap:0 12px;align-items:start;padding:11px 2px;
+    border-bottom:1px solid var(--hair);}
+  .td:last-child{border-bottom:0;}
+  .tdtick{grid-row:1;width:23px;height:23px;margin-top:1px;flex:none;border:1.8px solid var(--line);
+    border-radius:50%;background:none;cursor:pointer;position:relative;}
+  .tdtick:active{transform:scale(.92);}
+  .td.done .tdtick{border-color:var(--accent);background:var(--accent);}
+  .td.done .tdtick::after{content:'';position:absolute;left:6px;top:3px;width:7px;height:12px;
+    border:2px solid var(--bg);border-top:0;border-left:0;transform:rotate(42deg);}
+  .tdbody{grid-row:1;min-width:0;cursor:pointer;}
+  .tdtext{margin:0;font-size:15.5px;line-height:1.35;word-break:break-word;}
+  .td.pin .tdtext{font-weight:600;}
+  .td.done .tdtext{color:var(--faint);text-decoration:line-through;}
+  .tdmeta{margin:3px 0 0;font-size:12px;color:var(--faint);}
+  .tdmeta b{font-weight:600;color:var(--soft);}
+  .tdsub{grid-column:2;display:flex;flex-direction:column;gap:1px;margin-top:7px;}
+  .tdline{display:flex;gap:9px;align-items:flex-start;padding:4px 0;border:0;background:none;
+    font:inherit;font-size:13.5px;line-height:1.35;color:var(--soft);text-align:left;cursor:pointer;}
+  .tdline.on{color:var(--faint);text-decoration:line-through;}
+  .tdbox{flex:none;width:15px;height:15px;margin-top:1px;border:1.6px solid var(--line);border-radius:4px;position:relative;}
+  .tdline.on .tdbox{border-color:var(--soft);}
+  .tdline.on .tdbox::after{content:'';position:absolute;left:3.5px;top:1px;width:5px;height:9px;
+    border:1.6px solid var(--soft);border-top:0;border-left:0;transform:rotate(42deg);}
+  .tddone{margin-top:20px;}
+  .tddone>summary{font-size:13px;color:var(--soft);cursor:pointer;padding:7px 0;}
+  .tddone .btn{margin-top:12px;}
   .dialrow{display:flex;gap:10px;align-items:flex-start;padding:10px 11px;border:1px solid var(--line);
     border-radius:12px;margin-bottom:7px;background:var(--surface);cursor:pointer;}
   .dialrow.on{border-color:var(--ink);background:var(--tile);}
@@ -353,9 +383,9 @@
   .dialrow span{display:block;}
   .dialrow b{display:block;font-size:14.5px;font-weight:600;}
   .dialrow small{display:block;margin-top:2px;font-size:12.5px;line-height:1.35;color:var(--soft);}
-  .prop.ai{border-left:3px solid var(--acc);padding-left:11px;}
+  .prop.ai{border-left:3px solid var(--accent);padding-left:11px;}
   .aitag{display:inline-block;margin-bottom:5px;font-size:11px;font-weight:600;letter-spacing:.04em;
-    text-transform:uppercase;color:var(--acc);}
+    text-transform:uppercase;color:var(--accent);}
   .chgwhy{margin:0;font-size:13px;line-height:1.4;color:var(--soft);}
   #brief-list{margin-top:14px;}
   .btype{border-top:1px solid var(--hair);padding:13px 0;}
@@ -777,7 +807,7 @@ const APP={
   title:   'Notes',               // shown in the header
   key:     'notes-v1',            // local storage key, unique per app
   dbPath:  'notes/main',          // Firebase branch, unique per app
-  build:   'Build 45 · 4 Dec 2026',
+  build:   'Build 46 · 4 Dec 2026',
   links:[                         // shown in settings
     {label:'Stored data',       url:'https://console.firebase.google.com/project/shopping-eb9b3/database/shopping-eb9b3-default-rtdb/data/~2Fnotes~2Fmain'},
     {label:'Firebase console',  url:'https://console.firebase.google.com/project/shopping-eb9b3/overview'},
@@ -1116,7 +1146,7 @@ function drawTabs(){
       tabHTML('unsorted','Unsorted',act.filter(n=>!typeOf(n)).length,ui.tab==='unsorted','uns')+
       (dec||ui.tab==='decide'?tabHTML('decide','To decide',dec,ui.tab==='decide','ask'):'')+
       (chgd||ui.tab==='changed'?tabHTML('changed','Changed',chgd,ui.tab==='changed','rw'):'');
-    liveTypes().forEach(t=>{ h+=tabHTML(t.id,t.name,act.filter(n=>n.type===t.id).length,ui.tab===t.id,'',t.color); });
+    liveTypes().forEach(t=>{ h+=tabHTML(t.id,t.name,tabCountOf(t,act),ui.tab===t.id,'',t.color); });
   }
   box.innerHTML=h; box.scrollLeft=keep;
 }
@@ -1175,6 +1205,7 @@ function matchesQuery(n,terms){
   return terms.every(q=>hay.includes(q));
 }
 const inTab=n=>ui.tab==='all'||(ui.tab==='decide'?!!n.ask:ui.tab==='changed'?!!n.was:ui.tab==='unsorted'?!typeOf(n):(n.type===ui.tab&&!!typeOf(n)));
+const tabCountOf=(t,list)=>(lc(t.name)===lc(TODO_TYPE))?list.filter(n=>n.type===t.id&&!n.done).length:list.filter(n=>n.type===t.id).length;
 const inLabel=n=>!ui.label||n.labels.includes(ui.label);
 const secHTML=s=>'<h2 class="sec">'+s+'</h2>';
 
@@ -1182,6 +1213,8 @@ const SORT_WORD={new:'Newest first',old:'Oldest first',edit:'Recently changed'};
 const sortRowHTML=()=>'<div class="sortrow"><button class="sortbtn" data-act="sort" aria-label="Change the order">Order: <b>'+SORT_WORD[prefs.sort]+'</b></button></div>';
 function drawNotes(){
   const terms=queryTerms();
+  const tt=todoType();
+  if(tt&&ui.tab===tt.id){ drawTodo(); return; }
   const pool=data.notes.filter(n=>!n.trashed&&inTab(n)&&inLabel(n)&&matchesQuery(n,terms));
   const live=sortNotes(pool.filter(n=>!n.archived));
   const pinned=live.filter(n=>n.pinned), rest=live.filter(n=>!n.pinned);
@@ -1199,6 +1232,85 @@ function drawNotes(){
   }
   $('main').innerHTML=h;
 }
+
+/* ---------- the to-do list ----------
+   The To-do tab is not a wall of cards: it is a list you work through. One line
+   per thing, a circle to tick, the ones you have done folded away at the bottom,
+   and a box at the top to add one without opening anything. */
+const TODO_TYPE='To-do';
+const todoType=()=>liveTypes().find(t=>lc(t.name)===lc(TODO_TYPE))||null;
+const isTodo=n=>!!n&&!n.trashed&&!n.archived&&lc(typeName(n))===lc(TODO_TYPE);
+const todoOpen=()=>data.notes.filter(n=>isTodo(n)&&!n.done);
+const todoDone=()=>data.notes.filter(n=>isTodo(n)&&n.done).sort((a,b)=>b.done-a.done);
+const todoAge=t=>{ const d=Math.floor((Date.now()-t)/86400000);
+  return d<=0?'today':d===1?'yesterday':d<7?d+' days ago':d<14?'last week':d<60?Math.round(d/7)+' weeks ago':Math.round(d/30)+' months ago'; };
+
+function addTodo(text){
+  const t=String(text||'').trim(); if(!t) return null;
+  const n=addNote(t,'typed',(todoType()||addType(TODO_TYPE)).id);
+  log('todo-add','"'+clip(t,50)+'"');
+  save(); return n;
+}
+function todoTick(id){
+  const n=noteById(id); if(!n) return;
+  const was=n.done||0;
+  n.done=was?0:Date.now(); n.updated=Date.now();
+  if(n.done) n.pinned=false;
+  log('todo',(n.done?'done: ':'back on the list: ')+clip(n.text,50));
+  save(); draw();
+  if(n.done) flash('Done.','Undo',()=>{ n.done=was; n.updated=Date.now(); save(); draw(); });
+}
+function todoClear(){
+  const list=todoDone(); if(!list.length) return;
+  const before=list.map(n=>({id:n.id,arch:n.archived}));
+  const now=Date.now();
+  list.forEach(n=>{ n.archived=true; n.pinned=false; n.updated=now; });
+  log('todo','cleared '+list.length+' finished');
+  save(); draw();
+  flash(plural(list.length,'finished to-do','finished to-dos')+' moved to the archive.','Undo',()=>{
+    const t=Date.now(); before.forEach(b=>{ const n=noteById(b.id); if(n){ n.archived=b.arch; n.updated=t; } }); save(); draw(); });
+}
+/* A to-do made of tick lines shows those lines as its own small list. */
+function todoLinesHTML(n){
+  const lines=n.text.split('\n').map((l,i)=>({i:i,c:parseCheck(l)})).filter(x=>x.c);
+  if(lines.length<2) return '';
+  return '<div class="tdsub">'+lines.map(x=>'<button class="tdline'+(x.c.done?' on':'')+'" data-act="line" data-id="'+n.id+':'+x.i+'">'+
+    '<span class="tdbox"></span>'+esc(x.c.text||'')+'</button>').join('')+'</div>';
+}
+function todoRowHTML(n){
+  const from=n.from?noteById(n.from):null, ls=liveLabels().filter(l=>n.labels.includes(l.id));
+  const head=n.text.split('\n')[0].replace(/^\s*(?:[-*•]\s+)?(?:\[[ xX]?\]\s*)?/,'');
+  return '<div class="td'+(n.done?' done':'')+(n.pinned?' pin':'')+'" data-id="'+n.id+'">'+
+    '<button class="tdtick" data-act="todo-tick" data-id="'+n.id+'" aria-label="'+(n.done?'Put back on the list':'Mark done')+'"></button>'+
+    '<div class="tdbody" data-act="open" data-id="'+n.id+'">'+
+      '<p class="tdtext">'+esc(head)+'</p>'+
+      '<p class="tdmeta">'+(n.pinned?'<b>Pinned</b> · ':'')+(n.done?'done '+todoAge(n.done):'added '+todoAge(n.created))+
+        (from?' · from a '+esc(lc(typeName(from)))+' note':'')+(ls.length?' · '+ls.map(l=>esc(l.name)).join(', '):'')+'</p>'+
+    '</div>'+todoLinesHTML(n)+'</div>';
+}
+function drawTodo(){
+  const terms=queryTerms();
+  const open=todoOpen().filter(n=>inLabel(n)&&matchesQuery(n,terms));
+  const done=todoDone().filter(n=>inLabel(n)&&matchesQuery(n,terms));
+  const pinned=open.filter(n=>n.pinned), rest=open.filter(n=>!n.pinned).sort((a,b)=>a.created-b.created);
+  let h='<form class="tdadd" id="tdadd"><input id="td-new" placeholder="Add a to-do" aria-label="Add a to-do" autocomplete="off">'+
+    '<button class="btn primary" type="submit">Add</button></form>';
+  if(!open.length&&!done.length) h+='<div class="empty"><b>Nothing to do</b>'+(terms.length?'Nothing here matches that.':'Add one above, or say “to-do …” into a new note and it lands here.')+'</div>';
+  else{
+    if(open.length) h+='<h2 class="sec">'+plural(open.length,'thing','things')+' to do</h2>'+
+      '<div class="tdlist">'+pinned.map(todoRowHTML).join('')+rest.map(todoRowHTML).join('')+'</div>';
+    else h+='<div class="empty"><b>All done</b>Nothing is waiting on you.</div>';
+    if(done.length) h+='<details class="tddone"'+(open.length?'':' open')+'><summary>'+plural(done.length,'done','done')+'</summary>'+
+      '<div class="tdlist">'+done.slice(0,40).map(todoRowHTML).join('')+'</div>'+
+      '<button class="btn small" data-act="todo-clear">Move them to the archive</button></details>';
+  }
+  $('main').innerHTML=h;
+  const box=$('td-new');
+  $('tdadd').addEventListener('submit',e=>{ e.preventDefault();
+    const v=box.value.trim(); if(!v) return;
+    box.value=''; addTodo(v); draw(); $('td-new').focus(); });
+}
+
 function starterWords(typeId){
   const out=[];
   liveRules().forEach(r=>{ if(r.on&&r.cond==='starts'&&typeById(r.type)&&(!typeId||r.type===typeId)&&r.words[0]&&out.length<2) out.push(r.words[0]); });
@@ -2068,6 +2180,10 @@ function act(a,id,el){
     case 'menu-type': fileFromMenu(id); break;
     case 'idea-add': addIdeaRule(id); break;
     case 'brief-swap': briefSwap(id); break;
+    case 'todo-tick': todoTick(id); break;
+    case 'open': openNote(id); break;
+    case 'line': { const [nid,i]=String(id).split(':'); toggleLine(nid,+i); break; }
+    case 'todo-clear': todoClear(); break;
     case 'brief-def': break;            /* typed into, not tapped: handled where input is */
     case 'idea-no': dropIdea(id); break;
     case 'chg-all': settleAll(id==='keep'); break;
@@ -3191,7 +3307,7 @@ function normalize(d){
     notes:arr(d.notes).filter(n=>n&&n.id).map(n=>({id:String(n.id),text:n.text==null?'':String(n.text),
       type:n.type?String(n.type):'',typeBy:(n.typeBy==='rule'||n.typeBy==='hand'||n.typeBy==='ai')?n.typeBy:'',rule:n.rule?String(n.rule):'',
       labels:arr(n.labels).map(String),pinned:!!n.pinned,archived:!!n.archived,trashed:!!n.trashed,
-      ask:!!n.ask,askWhy:n.askWhy==null?'':String(n.askWhy).slice(0,200),
+      ask:!!n.ask,askWhy:n.askWhy==null?'':String(n.askWhy).slice(0,200),done:+n.done||0,
       was:n.was==null?'':String(n.was),chg:arr(n.chg).map(String),chgCut:n.chgCut==null?'':String(n.chgCut),
       aiwhy:n.aiwhy==null?'':String(n.aiwhy).slice(0,200),from:n.from?String(n.from):'',
       created:+n.created||0,updated:+n.updated||0,src:n.src==='voice'?'voice':'typed'})),
