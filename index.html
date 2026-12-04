@@ -835,7 +835,7 @@ const APP={
   title:   'Notes',               // shown in the header
   key:     'notes-v1',            // local storage key, unique per app
   dbPath:  'notes/main',          // Firebase branch, unique per app
-  build:   'Build 55 · 4 Dec 2026',
+  build:   'Build 56 · 4 Dec 2026',
   links:[                         // shown in settings
     {label:'Stored data',       url:'https://console.firebase.google.com/project/shopping-eb9b3/database/shopping-eb9b3-default-rtdb/data/~2Fnotes~2Fmain'},
     {label:'Firebase console',  url:'https://console.firebase.google.com/project/shopping-eb9b3/overview'},
@@ -1079,7 +1079,7 @@ function addNote(text,src,handType){
            ask:false,askWhy:'',was:'',chg:[],chgCut:'',created:now,updated:now,src:src==='voice'?'voice':'typed'};
   if(handType!=null&&typeById(handType)){ n.type=handType; n.typeBy='hand'; }
   else{ const c=classify(text); fileByRule(n,c); applyRewrite(n,c); }
-  n.aiwhy=''; n.from=''; n.done=0;
+  n.aiwhy=''; n.aiedit=''; n.from=''; n.done=0;
   data.notes.push(n);
   if(!typeOf(n)) setTimeout(aiNudge,0);          /* no rule caught it: the AI gets a look, if he has it switched on */
   return n;
@@ -1621,7 +1621,7 @@ $('menu-file').addEventListener('click',()=>{
 function fileFromMenu(id){
   const n=noteById(cur); if(!n) return;
   const was={type:n.type,by:n.typeBy,rule:n.rule,ask:n.ask};
-  const wasRule=(n.typeBy==='rule'&&n.type!==id)?n.rule:'', wasAI=n.typeBy==='ai'||!!n.aiwhy;
+  const wasRule=(n.typeBy==='rule'&&n.type!==id)?n.rule:'', wasAI=n.typeBy==='ai'||!!n.aiedit;
   n.type=id&&typeById(id)?id:''; n.typeBy=id?'hand':''; n.rule=''; clearAsk(n); n.updated=Date.now();
   aiRetire(n,wasRule); if(wasAI&&id) aiTeach(n);
   log('note-type','"'+clip(n.text,40)+'" → '+typeName(n)+' (from the menu)');
@@ -1704,7 +1704,7 @@ function openNote(id){
 function whyText(n){
   if(!typeOf(n)) return n.typeBy==='hand'?'Set to Unsorted by hand.':'No rule matched this note.';
   if(n.typeBy==='hand') return 'Filed by hand.';
-  if(n.typeBy==='ai') return 'Filed by the AI'+(n.from?', pulled out of another note':'')+'.';
+  if(n.typeBy==='ai') return 'Filed by the AI'+(n.from?', pulled out of another note':'')+'.'+(n.aiwhy?' '+n.aiwhy:'');
   const rs=liveRules(), i=rs.findIndex(r=>r.id===n.rule);
   return i<0?'Filed by a rule that has since been deleted.':'Filed by rule '+(i+1)+': '+ruleText(rs[i])+'.';
 }
@@ -1732,9 +1732,9 @@ function fillNote(first){
   chgBox.hidden=!n.was;
   if(n.was){
     $('note-chg-was').textContent=n.was;
-    if(n.aiwhy){
+    if(n.aiedit){
       $('note-chg-val').textContent='the AI tidied it';
-      $('note-chg-list').innerHTML='<p class="chgwhy">'+esc(n.aiwhy)+'</p>';
+      $('note-chg-list').innerHTML='<p class="chgwhy">'+esc(n.aiedit)+'</p>';
     }else{
       const kept=n.chg||[], r=ruleOf(n);
       const offered=CHANGES.filter(c=>kept.includes(c.id)||rewriteWith(n.was,kept.concat([c.id]),r,n.chgCut)!==n.text);
@@ -1761,8 +1761,8 @@ function commitNoteText(){
   const v=$('note-text').value;
   if(v===curOpenText||!v.trim()) return false;
   const was=typeName(n), len=n.text.length;
-  if(n.was&&v!==(n.aiwhy?n.text:rewriteWith(n.was,n.chg||[],ruleOf(n),n.chgCut))){     /* he has written over it: it is his now */
-    n.was=''; n.chg=[]; n.chgCut=''; n.aiwhy='';
+  if(n.was&&v!==(n.aiedit?n.text:rewriteWith(n.was,n.chg||[],ruleOf(n),n.chgCut))){     /* he has written over it: it is his now */
+    n.was=''; n.chg=[]; n.chgCut=''; n.aiedit='';
   }
   n.text=v; curOpenText=v; n.updated=Date.now();
   if(!typeOf(n)&&n.typeBy!=='hand') fileByRule(n,classify(v));
@@ -1792,7 +1792,7 @@ function settleChanges(keepAll){              /* stop asking about this one */
   commitNoteText();
   (n.chg||[]).forEach(id=>tallyChange(id,keepAll));
   if(!keepAll){ n.text=n.was.trim(); n.chg=[]; }
-  n.was=''; n.chgCut=''; n.aiwhy=''; n.updated=Date.now();
+  n.was=''; n.chgCut=''; n.aiedit=''; n.updated=Date.now();
   $('note-text').value=n.text; curOpenText=n.text;
   log('note-rewrite',keepAll?'kept the changes':'back to what he wrote');
   save(); fillNote(false); draw();
@@ -1805,7 +1805,7 @@ function settleAll(keepAll){            /* the whole Changed pile in one go, wit
   const now=Date.now();
   list.forEach(n=>{ (n.chg||[]).forEach(id=>tallyChange(id,keepAll));
     if(!keepAll){ n.text=n.was.trim(); n.chg=[]; }
-    n.was=''; n.chgCut=''; n.aiwhy=''; n.updated=now; });
+    n.was=''; n.chgCut=''; n.aiedit=''; n.updated=now; });
   log('note-rewrite',(keepAll?'kept':'put back')+' '+list.length+' at once');
   save(); draw();
   flash(keepAll?plural(list.length,'note kept','notes kept')+'.':plural(list.length,'note','notes')+' back to what you wrote.','Undo',()=>{
@@ -1821,7 +1821,7 @@ function setNoteType(id){
   const n=noteById(cur); if(!n||n.trashed) return;
   commitNoteText();
   if((typeOf(n)?n.type:'')===id) return;
-  const wasRule=(n.typeBy==='rule'&&n.type!==id)?n.rule:'', wasAI=n.typeBy==='ai'||!!n.aiwhy;
+  const wasRule=(n.typeBy==='rule'&&n.type!==id)?n.rule:'', wasAI=n.typeBy==='ai'||!!n.aiedit;
   n.type=id; n.typeBy='hand'; n.rule=''; clearAsk(n); n.updated=Date.now();   /* filing it by hand is the decision */
   aiRetire(n,wasRule); if(wasAI) aiTeach(n);
   save(); fillNote(false); log('note-type','by hand: '+(id&&typeById(id)?typeById(id).name:'Unsorted'));
@@ -3297,8 +3297,9 @@ const aiNeedsHim=it=>aiDial==='ask'||it.ask===true||(aiDial==='unsure'&&!!AI_ASK
    it replaced is kept on the note, so the note shows up under Changed. */
 function aiApply(it){
   const n=noteById(it.note)||noteById(propIds(it)[0]);
-  if(it.kind==='edit'&&n){ n.was=n.was||n.text; n.chg=[]; n.chgCut=''; n.aiwhy=it.why||'The AI tidied the wording.'; }
+  if(it.kind==='edit'&&n){ n.was=n.was||n.text; n.chg=[]; n.chgCut=''; n.aiedit=String(it.why||'The AI tidied the wording.').slice(0,200); }
   applyProp(it);
+  if(n&&it.why&&(it.kind==='file'||it.kind==='edit')) n.aiwhy=String(it.why).slice(0,200);   /* so the note itself can say why it is here */
   data.decided[it.id]='y';
   log('ai','did '+it.kind+(n?' · '+clip(n.text,40):''));
 }
@@ -3507,7 +3508,8 @@ function normalize(d){
       labels:arr(n.labels).map(String),pinned:!!n.pinned,archived:!!n.archived,trashed:!!n.trashed,
       ask:!!n.ask,askWhy:n.askWhy==null?'':String(n.askWhy).slice(0,200),done:+n.done||0,
       was:n.was==null?'':String(n.was),chg:arr(n.chg).map(String),chgCut:n.chgCut==null?'':String(n.chgCut),
-      aiwhy:n.aiwhy==null?'':String(n.aiwhy).slice(0,200),from:n.from?String(n.from):'',
+      aiwhy:n.aiwhy==null?'':String(n.aiwhy).slice(0,200),aiedit:n.aiedit==null?'':String(n.aiedit).slice(0,200),
+      from:n.from?String(n.from):'',
       created:+n.created||0,updated:+n.updated||0,src:n.src==='voice'?'voice':'typed'})),
     types:arr(d.types).filter(t=>t&&t.id).map(t=>({id:String(t.id),name:String(t.name||'Type'),
       color:HEX.test(t.color)?t.color:COLORS[5],pos:+t.pos||0,del:!!t.del,u:+t.u||0,

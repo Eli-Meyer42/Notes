@@ -53,6 +53,9 @@ Eli is away ~30 hours with no phone. Every finished task gets a commit and a pus
 - [x] 20. Faster batch building (word lists cached per run)
 - [x] 21. A rehearsal at his size: 13 types, 120 notes, 30 unsorted in two requests
 - [x] 22. Accessibility and 384px checks on every new screen, light and dark
+- [x] 23. Everything new survives sync, a second phone and a backup
+- [x] 24. The note itself says why the AI put it there
+- [x] 25. Caching can never be the reason a request fails
 
 ### Keeping it honest
 - [x] 14. Tests for everything new, and the whole suite green at the end

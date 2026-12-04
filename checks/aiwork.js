@@ -43,7 +43,7 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
   T.eq(n1.type,'Journal','saying yes files it');
   T.eq(n1.by,'ai','and records that the AI filed it, not him');
   T.ok(/plumber about the leak\.$/.test(n1.text),'and the tidied wording is in');
-  T.ok(await page.evaluate(()=>{ const n=data.notes.find(x=>x.text.startsWith('Bought milk')); return n.was.startsWith('bought milk')&&!!n.aiwhy; }),'what he actually said is kept, with the AI’s reason');
+  T.ok(await page.evaluate(()=>{ const n=data.notes.find(x=>x.text.startsWith('Bought milk')); return n.was.startsWith('bought milk')&&!!n.aiedit; }),'what he actually said is kept, with the AI’s reason');
 
   T.section('A to-do found inside a note becomes its own to-do');
   await page.click('.prop:has-text("to-do") [data-act="prop-yes"]'); await sleep(500);
@@ -53,7 +53,7 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 
   T.section('The note screen explains an AI rewrite without offering rule buttons');
   await page.evaluate(()=>closeSheets()); await sleep(250);
-  await page.evaluate(()=>{ const n=data.notes.find(x=>x.text.startsWith('Bought milk')); openNote(n.id); });
+  await page.evaluate(()=>{ const n=data.notes.find(x=>/^bought milk/i.test(x.text)); openNote(n.id); });
   await sleep(450);
   await page.evaluate(()=>document.querySelectorAll('.notebar details.grp').forEach(d=>{ d.open=true; })); await sleep(250);
   T.ok(await page.evaluate(()=>!document.getElementById('note-chg-grp').hidden),'the Changed panel is there');
@@ -66,6 +66,15 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 
   const clear=()=>page.evaluate(()=>{ aiPending().forEach(i=>{ data.decided[i.id]='n'; }); aiPropsSave();
     unsortedPool().forEach(n=>{ n.trashed=true; }); save(); });
+
+  T.section('The note itself says why it is where it is');
+  await page.evaluate(()=>closeSheets()); await sleep(250);
+  await page.evaluate(()=>{ const n=data.notes.find(x=>/^bought milk/i.test(x.text)); openNote(n.id); }); await sleep(450);
+  await page.evaluate(()=>document.querySelectorAll('.notebar details.grp').forEach(d=>{ d.open=true; })); await sleep(250);
+  const why=await page.textContent('#note-why');
+  T.ok(/^Filed by the AI\./.test(why),'it says the AI filed it');
+  T.ok(/buried in it/.test(why),'and gives the reason it gave at the time: “'+why+'”');
+  await page.evaluate(()=>closeSheets()); await sleep(250);
 
   T.section('The dial');
   await page.evaluate(()=>closeSheets()); await sleep(200); await clear();
