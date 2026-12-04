@@ -57,6 +57,7 @@ Eli is away ~30 hours with no phone. Every finished task gets a commit and a pus
 - [x] 24. The note itself says why the AI put it there
 - [x] 25. Caching can never be the reason a request fails
 - [x] 26. One batch failing no longer throws away the batches already read
+- [x] 30. A suggestion that would change nothing is never made (matters because his notes are already filed)
 - [x] 29. "Put it all back" — one tap undoes everything a run did on its own
 - [x] 28. One dictation with two jobs in it becomes two to-dos, not one to-do with both
 - [x] 27. Sharper instructions: dictation, exact type names, lists stay whole, and a note is never an instruction to the AI

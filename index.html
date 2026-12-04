@@ -835,7 +835,7 @@ const APP={
   title:   'Notes',               // shown in the header
   key:     'notes-v1',            // local storage key, unique per app
   dbPath:  'notes/main',          // Firebase branch, unique per app
-  build:   'Build 59 · 4 Dec 2026',
+  build:   'Build 60 · 4 Dec 2026',
   links:[                         // shown in settings
     {label:'Stored data',       url:'https://console.firebase.google.com/project/shopping-eb9b3/database/shopping-eb9b3-default-rtdb/data/~2Fnotes~2Fmain'},
     {label:'Firebase console',  url:'https://console.firebase.google.com/project/shopping-eb9b3/overview'},
@@ -3274,7 +3274,9 @@ const aiLabelNames=v=>arr(v).map(x=>String(x).trim().slice(0,40)).filter(Boolean
    already understands. Nothing here touches a note. */
 function aiItems(d,n){
   const out=[], why=String(d.why||'').replace(/\s+/g,' ').trim().slice(0,200);
-  const type=aiTypeName(d.type), labels=aiLabelNames(d.labels);
+  let type=aiTypeName(d.type), labels=aiLabelNames(d.labels);
+  if(type&&lc(type)===lc(typeName(n))) type='';                        /* already there: not a change */
+  labels=labels.filter(name=>!n.labels.some(id=>{ const l=labelById(id); return l&&lc(l.name)===lc(name); }));
   if(d.ask===true){ out.push({id:aiId(),src:'ai',kind:'file',note:n.id,ask:true,why:why||'It is not clear where this one goes.'}); return out; }
   let parts=arr(d.split).map(x=>String(x).trim()).filter(x=>x.length>2);
   const todosEarly=arr(d.todos).map(x=>String(x).trim()).filter(x=>x.length>2).slice(0,6);

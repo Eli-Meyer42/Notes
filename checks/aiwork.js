@@ -69,6 +69,22 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
   const clear=()=>page.evaluate(()=>{ aiPending().forEach(i=>{ data.decided[i.id]='n'; }); aiPropsSave();
     unsortedPool().forEach(n=>{ n.trashed=true; }); save(); });
 
+  T.section('Asking about a note that is already filed');
+  await page.evaluate(()=>closeSheets()); await sleep(200);
+  await page.evaluate(()=>{ aiPending().forEach(i=>{ data.decided[i.id]='n'; }); aiProps=[]; aiPropsSave(); save(); });
+  const filed=await page.evaluate(()=>{ const n=data.notes.find(x=>x.text.startsWith('Dovid'));
+    n.type=addType('Quote').id; n.typeBy='hand';
+    n.labels=[addLabel('Dovid').id]; save(); return n.id; });
+  dev.ai.reply=JSON.stringify({d:[{n:1,type:'Quote',labels:['Dovid'],why:'It is something someone said.'}]});
+  await page.evaluate(i=>aiRun([noteById(i)],'one filed note'),filed); await sleep(600);
+  T.eq(await page.evaluate(()=>aiPending().length),0,'agreeing with where it already is makes no suggestion at all');
+  dev.ai.reply=JSON.stringify({d:[{n:1,type:'Quote',labels:['Dovid','Book'],why:'It belongs with the book notes too.'}]});
+  await page.evaluate(i=>aiRun([noteById(i)],'one filed note'),filed); await sleep(600);
+  const only=await page.evaluate(()=>aiPending().map(i=>({type:i.type,labels:i.labels})));
+  T.eq(only.length,1,'but a label it does not have is still worth suggesting');
+  T.eq(only[0],{type:undefined,labels:['Book']},'and only that label, not the type it is already filed under');
+  await page.evaluate(()=>{ aiPending().forEach(i=>{ data.decided[i.id]='n'; }); aiProps=[]; aiPropsSave(); save(); });
+
   T.section('The note itself says why it is where it is');
   await page.evaluate(()=>closeSheets()); await sleep(250);
   await page.evaluate(()=>{ const n=data.notes.find(x=>/^bought milk/i.test(x.text)); openNote(n.id); }); await sleep(450);
