@@ -53,6 +53,30 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
   T.ok(!/while you were away/.test(await page.textContent('#main')),'and the line is gone once he has looked');
   await page.evaluate(()=>{ ui.tab='all'; draw(); }); await sleep(200);
 
+  T.section('Putting a whole run back');
+  await page.evaluate(()=>{ ui.tab='all'; draw(); }); await sleep(200);
+  const was=await page.evaluate(()=>data.notes.filter(n=>/left behind/.test(n.text)).map(n=>({t:n.text,ty:typeName(n),by:n.typeBy})));
+  T.ok(was.every(n=>n.by==='ai'),'both notes were filed by the AI');
+  await H.addNote(page,'a third note he left behind for good measure');
+  await sleep(2600);
+  T.ok(/Put it all back/.test(await page.textContent('#main')),'the line offers to put it all back');
+  await page.click('[data-act="ai-seen"][data-id="undo"]'); await sleep(500);
+  const now=await page.evaluate(()=>data.notes.filter(n=>/left behind/.test(n.text)).map(n=>({t:n.text,ty:typeName(n),by:n.typeBy})));
+  T.ok(now.some(n=>n.by===''&&n.ty==='Unsorted'),'the notes from that run are unsorted again');
+  T.ok(/Put back the way it was/.test(await page.textContent('#foot')),'and it says so');
+  T.ok(!/while you were away/.test(await page.textContent('#main')),'the line is gone');
+  T.eq(await page.evaluate(()=>aiUndo.length),0,'with nothing left to put back twice');
+  await page.evaluate(()=>{ data.notes.forEach(n=>{ if(/left behind/.test(n.text)) n.trashed=true; }); setAuto(false); save(); draw(); });
+
+  T.section('A run it only suggested has nothing to put back');
+  await page.evaluate(()=>setDial('ask'));
+  dev.ai.reply=JSON.stringify({d:[{n:1,type:'Memory',why:'A moment.'}]});
+  await page.evaluate(()=>{ const n=addNote('a note it only asks about','typed',null); n.type=''; n.typeBy=''; save(); return aiRun([n],'ask only'); });
+  await sleep(600);
+  T.eq(await page.evaluate(()=>aiUndo.length),0,'nothing was done, so there is nothing to undo');
+  T.eq(await page.evaluate(()=>aiPending().length),1,'it is waiting on him instead');
+  await page.evaluate(()=>{ aiPending().forEach(i=>{ data.decided[i.id]='n'; }); aiProps=[]; aiPropsSave(); save(); draw(); });
+
   T.section('It survives a reload');
   await page.evaluate(()=>{ aiDid(3); draw(); }); await sleep(200);
   await page.reload(); await H.open(page); await sleep(400);

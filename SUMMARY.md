@@ -42,7 +42,9 @@ twice turns itself off. That bookkeeping is the app's business, not yours.
   1. *Ask me about everything* — where it starts, as you asked.
   2. *Ask me only when it is unsure* — filing and tidying happen by themselves;
      splitting, combining and the trash still ask.
-  3. *Just do it, show me after* — everything happens, Changed holds the way back.
+  3. *Just do it, show me after* — everything happens on its own. The line at the
+     top of your list then says what it did, with **Put it all back** beside it:
+     one tap returns every note that run touched to exactly how it was.
 - **What the AI will know about me** — your types, each with a line in your own
   words and up to three of your own notes as examples. Editable. A button shows
   you the exact text that would be sent, and what one batch costs.

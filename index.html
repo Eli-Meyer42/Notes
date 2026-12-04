@@ -835,7 +835,7 @@ const APP={
   title:   'Notes',               // shown in the header
   key:     'notes-v1',            // local storage key, unique per app
   dbPath:  'notes/main',          // Firebase branch, unique per app
-  build:   'Build 58 · 4 Dec 2026',
+  build:   'Build 59 · 4 Dec 2026',
   links:[                         // shown in settings
     {label:'Stored data',       url:'https://console.firebase.google.com/project/shopping-eb9b3/database/shopping-eb9b3-default-rtdb/data/~2Fnotes~2Fmain'},
     {label:'Firebase console',  url:'https://console.firebase.google.com/project/shopping-eb9b3/overview'},
@@ -1252,6 +1252,7 @@ function drawNotes(){
   let h=sortRowHTML();
   if(aiSince.n) h+='<div class="bar ai"><p>The AI sorted '+plural(aiSince.n,'note','notes')+
     ' while you were away.</p><button class="btn small" data-act="ai-seen" data-id="see">See what it did</button>'+
+    (aiUndo.length?'<button class="btn small" data-act="ai-seen" data-id="undo">Put it all back</button>':'')+
     '<button class="btn small" data-act="ai-seen" data-id="ok">OK</button></div>';
   { const ps=pendingProps(), pn=ps.length, mine=ps.filter(i=>i.src==='ai').length;
     if(pn) h+='<div class="bar"><p>'+(mine===pn?'The AI has ':mine?'':'Claude has ')+plural(pn,'suggestion','suggestions')+(mine&&mine!==pn?' waiting':' for you')+'.</p><button class="btn small" data-act="props">Review</button></div>'; }
@@ -2276,7 +2277,11 @@ function act(a,id,el){
     case 'menu-type': fileFromMenu(id); break;
     case 'idea-add': addIdeaRule(id); break;
     case 'brief-swap': briefSwap(id); break;
-    case 'ai-seen': if(id==='see'){ aiSeen(); ui.tab='changed'; draw(); window.scrollTo(0,0); } else aiSeen(); break;
+    case 'ai-seen':
+      if(id==='see'){ aiSeen(); ui.tab='changed'; draw(); window.scrollTo(0,0); }
+      else if(id==='undo'){ const n=aiUndoAll(); flash(n?'Put back the way it was.':'Nothing to put back.'); }
+      else aiSeen();
+      break;
     case 'todo-tick': todoTick(id); break;
     case 'comb-pick': doCombine(id); break;
     case 'prop-file': {                           /* he files it himself from the card, in one tap */
@@ -3106,7 +3111,7 @@ const AI_KEY='shop-ai-1', AI_MODEL='claude-haiku-5-5';
 let aiKey='', aiMeta={ok:0,err:''};
 async function aiLoad(){
   try{ aiKey=(await STORE.get(AI_KEY))||''; }catch(e){}
-  aiDialLoad(); aiAutoLoad(); aiPropsLoad(); aiMeterLoad(); aiSinceLoad(); aiPaint(); aiNudge();
+  aiDialLoad(); aiAutoLoad(); aiPropsLoad(); aiMeterLoad(); aiSinceLoad(); aiUndoLoad(); aiPaint(); aiNudge();
   if(aiSince.n||aiPending().length) draw();          /* say what happened while the app was closed */
 }
 function aiPaint(){
@@ -3298,12 +3303,40 @@ function aiItems(d,n){
 const AI_ASKS={split:1,combine:1,trash:1,todo:0};
 const aiNeedsHim=it=>aiDial==='ask'||it.ask===true||(aiDial==='unsure'&&!!AI_ASKS[it.kind]);
 
+/* Before anything goes ahead on its own, what it is about to change is written
+   down, so a whole run can be put back in one tap. The last run only. */
+const AIUNDO_KEY=APP.key+'-aiundo';
+let aiUndo=[];
+function aiUndoLoad(){ try{ const a=JSON.parse(localStorage.getItem(AIUNDO_KEY)||'[]'); if(Array.isArray(a)) aiUndo=a; }catch(e){} }
+function aiUndoSave(){ try{ localStorage.setItem(AIUNDO_KEY,JSON.stringify(aiUndo.slice(-120))); }catch(e){} }
+function aiUndoNote(n){
+  return n?{id:n.id,type:n.type,typeBy:n.typeBy,rule:n.rule,labels:(n.labels||[]).slice(),text:n.text,
+    was:n.was,chg:(n.chg||[]).slice(),chgCut:n.chgCut,aiwhy:n.aiwhy,aiedit:n.aiedit,ask:n.ask,askWhy:n.askWhy,trashed:n.trashed,done:n.done}:null;
+}
+function aiUndoAll(){
+  if(!aiUndo.length) return 0;
+  const now=Date.now(); let back=0;
+  aiUndo.slice().reverse().forEach(u=>{
+    (u.before||[]).forEach(b=>{ const n=noteById(b.id); if(!n) return;
+      Object.assign(n,{type:b.type,typeBy:b.typeBy,rule:b.rule,labels:b.labels.slice(),text:b.text,was:b.was,
+        chg:b.chg.slice(),chgCut:b.chgCut,aiwhy:b.aiwhy,aiedit:b.aiedit,ask:b.ask,askWhy:b.askWhy,trashed:b.trashed,done:b.done,updated:now}); });
+    (u.made||[]).forEach(id=>{ const n=noteById(id); if(n){ n.trashed=true; n.updated=now; } });
+    delete data.decided[u.id]; back++;
+  });
+  aiUndo=[]; aiUndoSave(); aiSince={n:0,at:0}; aiSinceSave();
+  log('ai','put back '+back+' of its own changes');
+  save(); draw();
+  return back;
+}
+
 /* An AI suggestion that goes ahead on its own still leaves a way back: the text
    it replaced is kept on the note, so the note shows up under Changed. */
 function aiApply(it){
   const n=noteById(it.note)||noteById(propIds(it)[0]);
+  const before=propIds(it).map(id=>aiUndoNote(noteById(id))).filter(Boolean), had=data.notes.length;
   if(it.kind==='edit'&&n){ n.was=n.was||n.text; n.chg=[]; n.chgCut=''; n.aiedit=String(it.why||'The AI tidied the wording.').slice(0,200); }
   applyProp(it);
+  aiUndo.push({id:it.id,kind:it.kind,before:before,made:data.notes.slice(had).map(x=>x.id)});
   if(n&&it.why&&(it.kind==='file'||it.kind==='edit')) n.aiwhy=String(it.why).slice(0,200);   /* so the note itself can say why it is here */
   data.decided[it.id]='y';
   log('ai','did '+it.kind+(n?' · '+clip(n.text,40):''));
@@ -3315,6 +3348,7 @@ async function aiRun(notes,label){
   const list=notes.filter(n=>n&&!n.trashed&&n.text.trim());
   if(!list.length) return {done:0,asked:0};
   aiBusy=true; aiPaint();
+  aiUndo=[];                                       /* a new run replaces the last one's way back */
   let made=0, asked=0, seen=0, trouble='';
   try{
     for(let i=0;i<list.length;i+=AI_BATCH){
@@ -3342,7 +3376,7 @@ async function aiRun(notes,label){
       aiPropsSave(); save();                      /* keep what this batch found before asking for the next */
       aiMeter.notes+=batch.length; aiMeterSave();
     }
-    aiLearn(); save();
+    aiUndoSave(); aiLearn(); save();
     aiLast=seen?seen+' '+(seen===1?'note':'notes')+' read, '+made+' '+(made===1?'change':'changes')+(asked?', '+asked+' waiting on you':' applied')+(trouble?' (some of it did not go through: '+trouble+')':'')
       :'';
     if(seen) log('ai',(label||'run')+': '+aiLast+' · '+aiTokenWord());
