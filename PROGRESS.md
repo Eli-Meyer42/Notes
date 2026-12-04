@@ -34,7 +34,7 @@ Eli is away ~30 hours with no phone. Every finished task gets a commit and a pus
 - [x] 5. Review screen: his words beside what the AI did, per-note Yes / No / Change, undo
 - [x] 6. Rule compiler: a decision the AI repeats and he never overrules becomes a rule by itself,
       so it stops costing anything; a rule the AI contradicts retires itself
-- [ ] 7. Combining: the AI proposes merging a note into one he already has, and it happens in-app.
+- [x] 7. Combining: the AI proposes merging a note into one he already has, and it happens in-app.
       Includes the thing he asked me to remember — a finished draft merging into an existing note
       with a line saying it was connected
 - [x] 8. To-dos buried inside other notes get pulled out onto the to-do list

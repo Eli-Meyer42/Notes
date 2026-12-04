@@ -346,6 +346,14 @@
   .chgrow button{border:1px solid var(--line);background:var(--surface);border-radius:9px;padding:7px 12px;
     font-size:13px;font-family:inherit;color:var(--soft);cursor:pointer;flex:none;}
   .chgrow button.on{border-color:var(--accent);color:var(--accent);font-weight:600;}
+  #comb-q{width:100%;margin:10px 0 4px;}
+  #comb-list{display:flex;flex-direction:column;gap:7px;margin:10px 0 14px;max-height:52vh;overflow:auto;}
+  .combrow{display:block;width:100%;text-align:left;padding:10px 12px;border:1px solid var(--line);
+    border-radius:12px;background:var(--surface);font:inherit;color:var(--ink);cursor:pointer;}
+  .combrow.near{border-color:var(--accent);}
+  .combtop{display:flex;align-items:center;gap:8px;margin-bottom:5px;}
+  .combtop i{font-style:normal;font-size:11.5px;font-weight:600;color:var(--accent);}
+  .combtext{display:block;font-size:13.5px;line-height:1.4;color:var(--soft);}
   .tdadd{display:flex;gap:8px;margin:0 0 16px;}
   .tdadd input{flex:1;min-width:0;}
   .tdadd .btn{flex:none;}
@@ -559,6 +567,7 @@
     <button class="btn" id="menu-file">File as…</button>
     <div class="chips" id="menu-types" hidden></div>
     <button class="btn" id="menu-ai" hidden>Ask the AI about this note</button>
+    <button class="btn" id="menu-comb">Combine with…</button>
     <button class="btn" id="menu-ask">Needs a decision</button>
     <button class="btn" id="note-pin">Pin</button>
     <button class="btn" id="note-arch">Archive</button>
@@ -568,6 +577,15 @@
       <button class="btn" id="menu-share" style="flex:1" hidden>Share</button>
     </div>
   </div>
+</div>
+
+<div class="sheet" id="sheet-comb" role="dialog" aria-modal="true" aria-label="Combine with another note">
+  <div class="grab"></div>
+  <h3>Combine with…</h3>
+  <p class="hint" id="comb-what"></p>
+  <input id="comb-q" placeholder="Find the note it belongs with" aria-label="Find a note" autocomplete="off">
+  <div id="comb-list"></div>
+  <p class="pfine">The older note keeps its place and these words go on the end. The other one goes to the trash, so nothing is lost.</p>
 </div>
 
 <div class="sheet" id="sheet-brief" role="dialog" aria-modal="true" aria-label="What the AI will know about me">
@@ -807,7 +825,7 @@ const APP={
   title:   'Notes',               // shown in the header
   key:     'notes-v1',            // local storage key, unique per app
   dbPath:  'notes/main',          // Firebase branch, unique per app
-  build:   'Build 46 · 4 Dec 2026',
+  build:   'Build 47 · 4 Dec 2026',
   links:[                         // shown in settings
     {label:'Stored data',       url:'https://console.firebase.google.com/project/shopping-eb9b3/database/shopping-eb9b3-default-rtdb/data/~2Fnotes~2Fmain'},
     {label:'Firebase console',  url:'https://console.firebase.google.com/project/shopping-eb9b3/overview'},
@@ -1846,6 +1864,56 @@ $('note-del').addEventListener('click',e=>{
   save(); log('note-delete','deleted forever'); closeSheets(); flash('Deleted forever.');
 });
 /* press and hold a note (or right-click it): a small menu, without opening the note */
+
+/* ---------- combining two notes by hand ----------
+   Hold a note, Combine with…, pick the one it belongs with. The older note is
+   the one that stays, the newer one's words go on the end, and the note that
+   went in is in the trash rather than gone, so it can always come back. */
+let combFrom=null;
+function openCombine(id){
+  const n=noteById(id); if(!n) return;
+  combFrom=id; $('comb-q').value='';
+  $('comb-what').textContent=clip(n.text.replace(/\s+/g,' '),140);
+  drawCombine(); show('sheet-comb'); $('sheet-comb').scrollTop=0;
+}
+function combCandidates(){
+  const n=noteById(combFrom); if(!n) return [];
+  const q=lc($('comb-q').value.trim()), near=nearNotes(n,4).map(x=>x.id);
+  const pool=data.notes.filter(x=>x.id!==n.id&&!x.trashed&&x.text.trim());
+  const hit=q?pool.filter(x=>lc(x.text).includes(q)||lc(typeName(x)).includes(q)):pool;
+  return hit.sort((a,b)=>{
+    const an=near.indexOf(a.id), bn=near.indexOf(b.id);
+    if(an>=0||bn>=0) return (an<0?99:an)-(bn<0?99:bn);
+    return b.updated-a.updated;
+  }).slice(0,30).map(x=>({n:x,near:near.includes(x.id)}));
+}
+function drawCombine(){
+  const list=combCandidates();
+  $('comb-list').innerHTML=list.length?list.map(({n,near})=>
+    '<button class="combrow'+(near?' near':'')+'" data-act="comb-pick" data-id="'+esc(n.id)+'">'+
+    '<span class="combtop">'+typeChip(typeName(n))+(near?'<i>looks related</i>':'')+'</span>'+
+    '<span class="combtext">'+esc(clip(n.text.replace(/\s+/g,' '),150))+'</span></button>').join('')
+    :'<p class="hint">No other note matches that.</p>';
+}
+function doCombine(otherId){
+  const a=noteById(combFrom), b=noteById(otherId);
+  if(!a||!b||a===b) return;
+  const keep=a.created<=b.created?a:b, add=keep===a?b:a;
+  const lead=isDraft(add)?'Continued from a draft:\n':'';
+  const it={id:'comb-'+uid(''),kind:'combine',sources:[keep.id,add.id],
+    text:(keep.text.trim()+'\n\n'+lead+add.text.trim()).slice(0,20000)};
+  const before={text:keep.text,labels:keep.labels.slice(),updated:keep.updated,addTrashed:add.trashed,addUpdated:add.updated};
+  applyProp(it);
+  log('combine','"'+clip(add.text,40)+'" into "'+clip(keep.text,40)+'"');
+  save(); closeSheets(); draw();
+  flash('Combined. The other note is in the trash.','Undo',()=>{
+    const t=Date.now();
+    keep.text=before.text; keep.labels=before.labels; keep.updated=t;
+    add.trashed=before.addTrashed; add.updated=t;
+    save(); draw(); flash('Put back as two notes.');
+  });
+}
+
 function openMenu(id){
   const n=noteById(id); if(!n) return;
   log('note-menu','"'+clip(n.text,40)+'" · '+typeName(n));
@@ -1992,6 +2060,8 @@ $('ai-sort').addEventListener('click',()=>onButton('ai-sort','Reading your notes
 }));
 $('ai-dial').addEventListener('change',e=>{ if(e.target&&e.target.name==='aidial') setDial(e.target.value); });
 $('menu-ai').addEventListener('click',()=>aiOne(cur));
+$('menu-comb').addEventListener('click',()=>{ const id=cur; closeSheets(); setTimeout(()=>openCombine(id),60); });
+$('comb-q').addEventListener('input',drawCombine);
 $('ai-brief').addEventListener('click',()=>{ drawBrief(); $('brief-text').hidden=true;
   $('brief-see').textContent='See exactly what would be sent'; show('sheet-brief'); $('sheet-brief').scrollTop=0; });
 $('brief-see').addEventListener('click',()=>{
@@ -2181,6 +2251,7 @@ function act(a,id,el){
     case 'idea-add': addIdeaRule(id); break;
     case 'brief-swap': briefSwap(id); break;
     case 'todo-tick': todoTick(id); break;
+    case 'comb-pick': doCombine(id); break;
     case 'open': openNote(id); break;
     case 'line': { const [nid,i]=String(id).split(':'); toggleLine(nid,+i); break; }
     case 'todo-clear': todoClear(); break;
