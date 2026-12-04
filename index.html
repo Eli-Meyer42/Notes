@@ -346,6 +346,21 @@
   .chgrow button{border:1px solid var(--line);background:var(--surface);border-radius:9px;padding:7px 12px;
     font-size:13px;font-family:inherit;color:var(--soft);cursor:pointer;flex:none;}
   .chgrow button.on{border-color:var(--accent);color:var(--accent);font-weight:600;}
+  #brief-list{margin-top:14px;}
+  .btype{border-top:1px solid var(--hair);padding:13px 0;}
+  .btype:first-child{border-top:0;}
+  .btype h4{margin:0 0 7px;font-size:16px;font-weight:600;display:flex;align-items:center;gap:8px;}
+  .btype textarea{width:100%;min-height:52px;resize:vertical;font-size:14.5px;}
+  .bex{margin:9px 0 0;}
+  .bex .lab{margin:0 0 5px;}
+  .bexrow{display:flex;gap:9px;align-items:flex-start;padding:6px 0;}
+  .bexrow p{flex:1;margin:0;font-size:13.5px;line-height:1.4;color:var(--soft);
+    display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;}
+  .bexrow button{flex:none;border:1px solid var(--line);background:var(--surface);border-radius:9px;
+    padding:6px 10px;font-size:12.5px;font-family:inherit;color:var(--soft);cursor:pointer;}
+  .bnone{margin:7px 0 0;font-size:13.5px;color:var(--faint);}
+  #brief-text{white-space:pre-wrap;font-size:12.5px;line-height:1.45;background:var(--tile);
+    border-radius:12px;padding:12px;margin-top:12px;max-height:50vh;overflow:auto;font-family:ui-monospace,Menlo,Consolas,monospace;}
   #log-list{margin-top:12px;max-height:62vh;overflow-y:auto;}
   .logrow{display:flex;gap:9px;padding:7px 0;border-top:1px dotted var(--hair);font-size:13.5px;line-height:1.4;}
   .logrow b{flex:none;width:54px;color:var(--faint);font-weight:500;font-variant-numeric:tabular-nums;}
@@ -511,6 +526,20 @@
       <button class="btn" id="menu-share" style="flex:1" hidden>Share</button>
     </div>
   </div>
+</div>
+
+<div class="sheet" id="sheet-brief" role="dialog" aria-modal="true" aria-label="What the AI will know about me">
+  <div class="grab"></div>
+  <h3>What the AI will know about me</h3>
+  <p class="hint">This is what would go with a note when you ask the AI where it belongs: your
+    types in your own words, and a few of your own notes as examples. Nothing is sent anywhere
+    yet, and everything here is yours to edit.</p>
+  <div id="brief-list"></div>
+  <div class="stack" style="margin-top:14px">
+    <button class="btn" id="brief-see">See exactly what would be sent</button>
+    <button class="btn" id="brief-copy">Copy it</button>
+  </div>
+  <pre id="brief-text" hidden></pre>
 </div>
 
 <div class="sheet" id="sheet-log" role="dialog" aria-modal="true" aria-label="History">
@@ -700,6 +729,7 @@
     </div>
     <div class="stack" style="margin-top:9px">
       <button class="btn" id="ai-test">Test the key</button>
+      <button class="btn" id="ai-brief">What the AI will know about me</button>
       <button class="btn" id="ai-clear">Remove the key from this phone</button>
     </div>
     <p class="hint" style="margin-top:9px">The key stays on this phone only, shared with the Shopping app here: paste it once and both
@@ -716,7 +746,7 @@
     <div class="stack" id="links"></div>
   </details>
 
-  <p class="buildstamp" id="build">Build 43</p>
+  <p class="buildstamp" id="build">Build 44</p>
 </div>
 
 <script src="https://www.gstatic.com/firebasejs/12.11.0/firebase-app-compat.js"></script>
@@ -729,7 +759,7 @@ const APP={
   title:   'Notes',               // shown in the header
   key:     'notes-v1',            // local storage key, unique per app
   dbPath:  'notes/main',          // Firebase branch, unique per app
-  build:   'Build 43 · 1 Dec 2026',
+  build:   'Build 44 · 1 Dec 2026',
   links:[                         // shown in settings
     {label:'Stored data',       url:'https://console.firebase.google.com/project/shopping-eb9b3/database/shopping-eb9b3-default-rtdb/data/~2Fnotes~2Fmain'},
     {label:'Firebase console',  url:'https://console.firebase.google.com/project/shopping-eb9b3/overview'},
@@ -1745,6 +1775,82 @@ function ruleFormSync(){
   $('rule-match').textContent=(needsWords&&!probe.words.length)?'Add at least one word or phrase.'
     :plural(pool.filter(n=>ruleMatches(probe,n.text)).length,'note fits','notes fit')+' this out of '+pool.length+'.';
 }
+/* ---------- what the AI would be told ----------
+   No training and no model of him kept anywhere: a page of his own words and his own notes,
+   which he can read and edit, sent along with a note when he asks where it belongs. */
+const SEED_DEFS={
+  'Memory':'A specific moment I am trying to capture — with a person, or just a moment of my own.',
+  'Journal':'A reflection or a realisation, usually spoken out loud, about how things are going.',
+  'Quote':'Something someone said that I want to keep, word for word.',
+  'Wish list':'Things I like and want one day, collected over the years for when I buy or build.',
+  'Story':'An idea for the book: concepts, scenes, world building.',
+  'Recipes':'A recipe, or the start of one.',
+  'Idea':'An idea for something to build or do, often for one of my apps.',
+  'To-do':'Something I have to do.',
+  'List':'A list of things, usually to tick off.',
+  'Link':'A link I want to keep, with whatever I said about it.',
+  'Question':'Something I was wondering about and have not answered.',
+  'Draft':'Something I started writing and have not finished.',
+  'App notes':'Notes about this app itself.'
+};
+const exOK=n=>!n.trashed&&!n.archived&&n.text.trim().length>=25&&n.text.length<=420;
+function exPool(t){                       /* his own notes, the ones he filed by hand himself */
+  return data.notes.filter(n=>exOK(n)&&n.type===t.id&&n.typeBy==='hand').sort((a,b)=>a.text.length-b.text.length);
+}
+function exFor(t){
+  const picked=(t.ex||[]).map(noteById).filter(n=>n&&exOK(n)&&n.type===t.id);
+  if(picked.length) return picked.slice(0,3);
+  return exPool(t).slice(0,3);
+}
+function typeDef(t){ return (t.def||SEED_DEFS[t.name]||'').trim(); }
+function buildBrief(){
+  const out=['These are the kinds of note I keep, in my own words, with examples of mine.',''];
+  liveTypes().forEach(t=>{
+    const d=typeDef(t), ex=exFor(t);
+    out.push(t.name+(d?' — '+d:''));
+    ex.forEach(n=>out.push('  example: '+n.text.replace(/\s+/g,' ').trim().slice(0,220)));
+    if(!d&&!ex.length) out.push('  (nothing said about this one yet)');
+    out.push('');
+  });
+  const labs=liveLabels().map(l=>l.name);
+  if(labs.length) out.push('Labels I use: '+labs.join(', '),'');
+  return out.join('\n').trim()+'\n';
+}
+function drawBrief(){
+  $('brief-list').innerHTML=liveTypes().map(t=>{
+    const d=typeDef(t), ex=exFor(t), spare=exPool(t).length;
+    return '<div class="btype" data-type="'+esc(t.id)+'"><h4>'+chipHTML(t)+'</h4>'+
+      '<textarea data-act="brief-def" data-id="'+esc(t.id)+'" maxlength="300" placeholder="Say what this kind of note means to you" aria-label="What '+esc(t.name)+' means">'+esc(d)+'</textarea>'+
+      '<div class="bex"><div class="lab">Examples of mine</div>'+
+      (ex.length?ex.map(n=>'<div class="bexrow"><p>'+esc(n.text.replace(/\s+/g,' '))+'</p>'+
+        (spare>ex.length?'<button data-act="brief-swap" data-id="'+esc(t.id+'|'+n.id)+'">Another</button>':'')+
+        '</div>').join(''):'<p class="bnone">None yet — file a note here by hand and it can become an example.</p>')+
+      '</div></div>';
+  }).join('');
+}
+function briefDef(id,text){
+  const t=typeById(id); if(!t) return;
+  t.def=String(text).slice(0,300); t.u=Date.now(); save();
+}
+function briefSwap(key){
+  const [tid,nid]=key.split('|'), t=typeById(tid); if(!t) return;
+  const cur=exFor(t).map(n=>n.id), pool=exPool(t).map(n=>n.id);
+  const next=pool.find(id=>!cur.includes(id)); if(!next) return;
+  t.ex=cur.map(id=>id===nid?next:id); t.u=Date.now(); save(); drawBrief();
+  log('ai-brief','swapped an example for '+t.name);
+}
+$('ai-brief').addEventListener('click',()=>{ drawBrief(); $('brief-text').hidden=true;
+  $('brief-see').textContent='See exactly what would be sent'; show('sheet-brief'); $('sheet-brief').scrollTop=0; });
+$('brief-see').addEventListener('click',()=>{
+  const box=$('brief-text'); box.hidden=!box.hidden;
+  if(!box.hidden){ box.textContent=buildBrief(); $('brief-see').textContent='Hide it'; box.scrollIntoView({block:'nearest'}); }
+  else $('brief-see').textContent='See exactly what would be sent';
+});
+$('brief-copy').addEventListener('click',async()=>{
+  try{ await navigator.clipboard.writeText(buildBrief()); flash('Copied.'); }
+  catch(e){ flash('This browser would not let me copy it.'); }
+});
+
 /* ---------- rules he could have ----------
    Reads how he has filed things by hand and offers the pattern back to him. It never
    files anything and never writes a rule on its own: it asks, once, and takes no for
@@ -1920,6 +2026,8 @@ function act(a,id,el){
     case 'chg': setChange(id); break;
     case 'menu-type': fileFromMenu(id); break;
     case 'idea-add': addIdeaRule(id); break;
+    case 'brief-swap': briefSwap(id); break;
+    case 'brief-def': break;            /* typed into, not tapped: handled where input is */
     case 'idea-no': dropIdea(id); break;
     case 'chg-all': settleAll(id==='keep'); break;
     case 'note-label-new': $('note-newlabel-row').hidden=false; $('note-newlabel').focus(); break;
@@ -1962,6 +2070,7 @@ document.addEventListener('click',e=>{
 });
 document.addEventListener('input',e=>{
   if(e.target&&e.target.id==='try') tryNote();
+  else if(e.target&&e.target.dataset&&e.target.dataset.act==='brief-def') briefDef(e.target.dataset.id,e.target.value);
 });
 document.addEventListener('keydown',e=>{
   if(e.key==='Escape'){ closeSheets(); return; }
@@ -2777,7 +2886,8 @@ function normalize(d){
       was:n.was==null?'':String(n.was),chg:arr(n.chg).map(String),chgCut:n.chgCut==null?'':String(n.chgCut),
       created:+n.created||0,updated:+n.updated||0,src:n.src==='voice'?'voice':'typed'})),
     types:arr(d.types).filter(t=>t&&t.id).map(t=>({id:String(t.id),name:String(t.name||'Type'),
-      color:HEX.test(t.color)?t.color:COLORS[5],pos:+t.pos||0,del:!!t.del,u:+t.u||0})),
+      color:HEX.test(t.color)?t.color:COLORS[5],pos:+t.pos||0,del:!!t.del,u:+t.u||0,
+      def:t.def==null?'':String(t.def).slice(0,300),ex:arr(t.ex).map(String).slice(0,4)})),
     rules:arr(d.rules).filter(r=>r&&r.id).map(r=>({id:String(r.id),
       cond:Object.prototype.hasOwnProperty.call(CONDS,r.cond)?r.cond:'starts',words:arr(r.words).map(String).filter(Boolean),
       type:r.type?String(r.type):'',label:r.label?String(r.label):'',pin:!!r.pin,on:r.on!==false,
