@@ -793,6 +793,9 @@
       <button class="btn primary" id="ai-sort">Sort the unsorted with AI</button>
       <button class="btn" id="ai-brief">What the AI will know about me</button>
     </div>
+    <label class="dialrow" id="ai-auto-row" style="margin-top:14px"><input type="checkbox" id="ai-auto">
+      <span><b>Read new notes on its own</b><small>A note no rule catches goes to the AI a few seconds later, with
+        anything else unsorted, as one request.</small></span></label>
     <div class="lab" style="margin-top:14px">How much it decides on its own</div>
     <div id="ai-dial"></div>
     <p class="hint" id="ai-meter" style="margin-top:4px">Nothing spent yet this month.</p>
@@ -827,7 +830,7 @@ const APP={
   title:   'Notes',               // shown in the header
   key:     'notes-v1',            // local storage key, unique per app
   dbPath:  'notes/main',          // Firebase branch, unique per app
-  build:   'Build 48 · 4 Dec 2026',
+  build:   'Build 49 · 4 Dec 2026',
   links:[                         // shown in settings
     {label:'Stored data',       url:'https://console.firebase.google.com/project/shopping-eb9b3/database/shopping-eb9b3-default-rtdb/data/~2Fnotes~2Fmain'},
     {label:'Firebase console',  url:'https://console.firebase.google.com/project/shopping-eb9b3/overview'},
@@ -1071,7 +1074,9 @@ function addNote(text,src,handType){
            ask:false,askWhy:'',was:'',chg:[],chgCut:'',created:now,updated:now,src:src==='voice'?'voice':'typed'};
   if(handType!=null&&typeById(handType)){ n.type=handType; n.typeBy='hand'; }
   else{ const c=classify(text); fileByRule(n,c); applyRewrite(n,c); }
+  n.aiwhy=''; n.from=''; n.done=0;
   data.notes.push(n);
+  if(!typeOf(n)) setTimeout(aiNudge,0);          /* no rule caught it: the AI gets a look, if he has it switched on */
   return n;
 }
 
@@ -1240,7 +1245,8 @@ function drawNotes(){
   const pinned=live.filter(n=>n.pinned), rest=live.filter(n=>!n.pinned);
   const arch=terms.length?sortNotes(pool.filter(n=>n.archived)):[];
   let h=sortRowHTML();
-  { const pn=pendingProps().length; if(pn) h+='<div class="bar"><p>Claude has '+plural(pn,'suggestion','suggestions')+' for you.</p><button class="btn small" data-act="props">Review</button></div>'; }
+  { const ps=pendingProps(), pn=ps.length, mine=ps.filter(i=>i.src==='ai').length;
+    if(pn) h+='<div class="bar"><p>'+(mine===pn?'The AI has ':mine?'':'Claude has ')+plural(pn,'suggestion','suggestions')+(mine&&mine!==pn?' waiting':' for you')+'.</p><button class="btn small" data-act="props">Review</button></div>'; }
   if(ui.tab==='changed'&&live.length>1) h+='<div class="bar"><p>'+plural(live.length,'note a rule changed','notes a rule changed')+'.</p>'+
     '<button class="btn small" data-act="chg-all" data-id="keep">Keep them all</button>'+
     '<button class="btn small" data-act="chg-all" data-id="undo">Put them all back</button></div>';
@@ -2061,6 +2067,7 @@ $('ai-sort').addEventListener('click',()=>onButton('ai-sort','Reading your notes
   }catch(e){ log('ERROR','ai sort: '+(e&&e.message)); return 'Not done: '+aiFriendly(e); }
 }));
 $('ai-dial').addEventListener('change',e=>{ if(e.target&&e.target.name==='aidial') setDial(e.target.value); });
+$('ai-auto').addEventListener('change',e=>setAuto(e.target.checked));
 $('menu-ai').addEventListener('click',()=>aiOne(cur));
 $('menu-comb').addEventListener('click',()=>{ const id=cur; closeSheets(); setTimeout(()=>openCombine(id),60); });
 $('comb-q').addEventListener('input',drawCombine);
@@ -3078,7 +3085,7 @@ const AI_KEY='shop-ai-1', AI_MODEL='claude-haiku-5-5';
 let aiKey='', aiMeta={ok:0,err:''};
 async function aiLoad(){
   try{ aiKey=(await STORE.get(AI_KEY))||''; }catch(e){}
-  aiDialLoad(); aiPropsLoad(); aiMeterLoad(); aiPaint();
+  aiDialLoad(); aiAutoLoad(); aiPropsLoad(); aiMeterLoad(); aiPaint(); aiNudge();
 }
 function aiPaint(){
   if(!$('ai-state')) return;
@@ -3294,6 +3301,52 @@ async function aiRun(notes,label){
    start with the same word to the same type, and he has not overruled any of
    them, the app writes that rule itself and stops asking the AI about that shape.
    Nothing here needs him; the rule shows up in the Rules list like any other. */
+
+/* Reading new notes on its own. A note the rules could not file waits a few
+   seconds — long enough for him to keep talking — and then goes to the AI with
+   whatever else is unsorted, as one request. What happens next is the dial's
+   business: on "ask me about everything" it only ever comes back as suggestions. */
+const AIAUTO_KEY=APP.key+'-aiauto';
+let aiAuto=true, aiAutoT=null, aiRunsThisHour=[], aiAutoWhy='';
+let aiWaitMs=20000, aiWaitMaxMs=120000;        /* how long a new note waits, so a burst goes as one request */
+const AI_RUNS_HOUR=12;
+let aiFirstWaitAt=0;
+function aiAutoLoad(){ try{ const v=localStorage.getItem(AIAUTO_KEY); if(v==='0'||v==='1') aiAuto=v==='1'; }catch(e){} }
+function setAuto(on){
+  aiAuto=!!on; try{ localStorage.setItem(AIAUTO_KEY,aiAuto?'1':'0'); }catch(e){}
+  log('ai-auto',aiAuto?'on':'off');
+  if(!aiAuto){ clearTimeout(aiAutoT); aiAutoT=null; aiFirstWaitAt=0; }
+  else aiNudge();
+  aiPaint();
+}
+const aiRoom=()=>{ const now=Date.now(); aiRunsThisHour=aiRunsThisHour.filter(t=>now-t<3600000); return aiRunsThisHour.length<AI_RUNS_HOUR; };
+function aiNudge(){                               /* a new note landed unsorted */
+  if(!aiAuto||!aiKey||aiBusy) return;
+  if(!unsortedPool().length) return;
+  const now=Date.now();
+  if(!aiFirstWaitAt) aiFirstWaitAt=now;
+  clearTimeout(aiAutoT);
+  const wait=Math.max(Math.min(2000,aiWaitMs),Math.min(aiWaitMs,aiFirstWaitAt+aiWaitMaxMs-now));
+  aiAutoT=setTimeout(aiAutoRun,wait);
+}
+async function aiAutoRun(){
+  aiAutoT=null; aiFirstWaitAt=0;
+  if(!aiAuto||!aiKey||aiBusy) return;
+  const pool=unsortedPool(); if(!pool.length) return;
+  if(!aiRoom()){ log('ai-auto','held back: already read '+AI_RUNS_HOUR+' times this hour'); return; }
+  if(navigator.onLine===false){ log('ai-auto','held back: offline'); return; }
+  aiRunsThisHour.push(Date.now());
+  try{
+    const r=await aiRun(pool,'on its own');
+    if(r.asked) flash(plural(r.asked,'suggestion','suggestions')+' from the AI.','See them',openProps);
+    else if(r.done) flash(aiLast||'Sorted.','Undo',()=>{ ui.tab='changed'; draw(); window.scrollTo(0,0); });
+  }catch(e){
+    log('ERROR','ai on its own: '+(e&&e.message));
+    aiAutoWhy=aiFriendly(e); aiPaint();
+    if(/key|credit|model/i.test(aiAutoWhy)){ setAuto(false); flash('The AI stopped: '+aiAutoWhy+'. Reading new notes on its own is off.'); }
+  }
+}
+
 function aiLearn(){
   const live=data.notes.filter(n=>!n.trashed&&typeOf(n)&&(n.typeBy==='ai'||n.typeBy==='hand'));
   const by={}, said=noRule();
@@ -3352,6 +3405,7 @@ function drawAIBits(){                     /* the parts that go stale as notes c
   $('ai-meter').textContent=(n?plural(n,'note','notes')+' unsorted · ':'Nothing unsorted · ')+aiMeterWord();
   if(!$('ai-sort').classList.contains('busy')) $('ai-sort').textContent=aiBusy?'Reading your notes…':'Sort the unsorted with AI';
   $('ai-dial').querySelectorAll('.dialrow').forEach(r=>r.classList.toggle('on',r.querySelector('input').value===aiDial));
+  $('ai-auto').checked=aiAuto; $('ai-auto-row').classList.toggle('on',aiAuto);
 }
 function setDial(v){
   if(!DIALS.some(x=>x[0]===v)) return;
