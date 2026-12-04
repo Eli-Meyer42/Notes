@@ -66,7 +66,7 @@ Eli is away ~30 hours with no phone. Every finished task gets a commit and a pus
 ### Keeping it honest
 - [x] 14. Tests for everything new, and the whole suite green at the end
 - [x] 15. Clean and organize the code; update `README.md`, `OVERNIGHT.md`, `SUMMARY.md`
-- [ ] 16. Short organized summary for him in the chat, as he asked
+- [x] 16. Short organized summary for him in the chat, as he asked
 
 ## Waiting on him (not mine to finish)
 - [ ] Read the ten-sample review page and say which rewrites he actually wants
