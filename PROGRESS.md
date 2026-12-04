@@ -46,6 +46,12 @@ Eli is away ~30 hours with no phone. Every finished task gets a commit and a pus
 - [x] 12. Visual pass over the whole app — keeps its own identity, just much better made
 - [x] 13. Empty states, dark mode, 384px phone width checked throughout
 
+### Added as the run went on
+- [x] 17. A correction teaches it: a note he moves by hand becomes that type's example in the brief
+- [x] 18. One line in the notes list saying what the AI did while he was away
+- [x] 19. Adversarial checks on everything the AI could answer, so a strange answer can never damage a note
+- [x] 20. Faster batch building (word lists cached per run)
+
 ### Keeping it honest
 - [x] 14. Tests for everything new, and the whole suite green at the end
 - [x] 15. Clean and organize the code; update `README.md`, `OVERNIGHT.md`, `SUMMARY.md`

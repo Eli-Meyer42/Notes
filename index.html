@@ -391,6 +391,7 @@
   .dialrow>span{flex:1;min-width:0;}
   .dialrow b{display:block;font-size:14.5px;font-weight:600;}
   .dialrow small{display:block;margin-top:2px;font-size:12.5px;line-height:1.35;color:var(--soft);}
+  .bar.ai{border-color:var(--accent);}
   .prop.ai{border-left:3px solid var(--accent);padding-left:11px;}
   .askpick{margin-top:10px;}
   .askpick .chip{cursor:pointer;border:0;font:inherit;}
@@ -833,7 +834,7 @@ const APP={
   title:   'Notes',               // shown in the header
   key:     'notes-v1',            // local storage key, unique per app
   dbPath:  'notes/main',          // Firebase branch, unique per app
-  build:   'Build 51 · 4 Dec 2026',
+  build:   'Build 52 · 4 Dec 2026',
   links:[                         // shown in settings
     {label:'Stored data',       url:'https://console.firebase.google.com/project/shopping-eb9b3/database/shopping-eb9b3-default-rtdb/data/~2Fnotes~2Fmain'},
     {label:'Firebase console',  url:'https://console.firebase.google.com/project/shopping-eb9b3/overview'},
@@ -1248,6 +1249,9 @@ function drawNotes(){
   const pinned=live.filter(n=>n.pinned), rest=live.filter(n=>!n.pinned);
   const arch=terms.length?sortNotes(pool.filter(n=>n.archived)):[];
   let h=sortRowHTML();
+  if(aiSince.n) h+='<div class="bar ai"><p>The AI sorted '+plural(aiSince.n,'note','notes')+
+    ' while you were away.</p><button class="btn small" data-act="ai-seen" data-id="see">See what it did</button>'+
+    '<button class="btn small" data-act="ai-seen" data-id="ok">OK</button></div>';
   { const ps=pendingProps(), pn=ps.length, mine=ps.filter(i=>i.src==='ai').length;
     if(pn) h+='<div class="bar"><p>'+(mine===pn?'The AI has ':mine?'':'Claude has ')+plural(pn,'suggestion','suggestions')+(mine&&mine!==pn?' waiting':' for you')+'.</p><button class="btn small" data-act="props">Review</button></div>'; }
   if(ui.tab==='changed'&&live.length>1) h+='<div class="bar"><p>'+plural(live.length,'note a rule changed','notes a rule changed')+'.</p>'+
@@ -1616,9 +1620,9 @@ $('menu-file').addEventListener('click',()=>{
 function fileFromMenu(id){
   const n=noteById(cur); if(!n) return;
   const was={type:n.type,by:n.typeBy,rule:n.rule,ask:n.ask};
-  const wasRule=(n.typeBy==='rule'&&n.type!==id)?n.rule:'';
+  const wasRule=(n.typeBy==='rule'&&n.type!==id)?n.rule:'', wasAI=n.typeBy==='ai'||!!n.aiwhy;
   n.type=id&&typeById(id)?id:''; n.typeBy=id?'hand':''; n.rule=''; clearAsk(n); n.updated=Date.now();
-  aiRetire(n,wasRule);
+  aiRetire(n,wasRule); if(wasAI&&id) aiTeach(n);
   log('note-type','"'+clip(n.text,40)+'" → '+typeName(n)+' (from the menu)');
   save(); closeSheets(); draw();
   flash('Filed as '+typeName(n)+'.','Undo',()=>{ n.type=was.type; n.typeBy=was.by; n.rule=was.rule; n.ask=was.ask; n.updated=Date.now(); save(); draw(); });
@@ -1816,9 +1820,9 @@ function setNoteType(id){
   const n=noteById(cur); if(!n||n.trashed) return;
   commitNoteText();
   if((typeOf(n)?n.type:'')===id) return;
-  const wasRule=(n.typeBy==='rule'&&n.type!==id)?n.rule:'';
+  const wasRule=(n.typeBy==='rule'&&n.type!==id)?n.rule:'', wasAI=n.typeBy==='ai'||!!n.aiwhy;
   n.type=id; n.typeBy='hand'; n.rule=''; clearAsk(n); n.updated=Date.now();   /* filing it by hand is the decision */
-  aiRetire(n,wasRule);
+  aiRetire(n,wasRule); if(wasAI) aiTeach(n);
   save(); fillNote(false); log('note-type','by hand: '+(id&&typeById(id)?typeById(id).name:'Unsorted'));
 }
 function toggleNoteLabel(id){
@@ -2271,12 +2275,14 @@ function act(a,id,el){
     case 'menu-type': fileFromMenu(id); break;
     case 'idea-add': addIdeaRule(id); break;
     case 'brief-swap': briefSwap(id); break;
+    case 'ai-seen': if(id==='see'){ aiSeen(); ui.tab='changed'; draw(); window.scrollTo(0,0); } else aiSeen(); break;
     case 'todo-tick': todoTick(id); break;
     case 'comb-pick': doCombine(id); break;
     case 'prop-file': {                           /* he files it himself from the card, in one tap */
       const [pid,tid]=String(id).split('|'), it=pendingProps().find(x=>x.id===pid), n=it&&noteById(it.note), t=typeById(tid);
       if(!it||!n||!t) break;
       n.type=t.id; n.typeBy='hand'; n.rule=''; clearAsk(n); n.updated=Date.now();
+      if(it.src==='ai') aiTeach(n);                /* he answered its question: that is the example to keep */
       data.decided[it.id]='y'; propsChanged=true; if(it.src==='ai') aiPropsSave();
       log('note-type','"'+clip(n.text,40)+'" → '+t.name+' (from the AI’s question)');
       save(); fillProps(); aiLearn(); flash('Filed as '+t.name+'.');
@@ -3098,7 +3104,8 @@ const AI_KEY='shop-ai-1', AI_MODEL='claude-haiku-5-5';
 let aiKey='', aiMeta={ok:0,err:''};
 async function aiLoad(){
   try{ aiKey=(await STORE.get(AI_KEY))||''; }catch(e){}
-  aiDialLoad(); aiAutoLoad(); aiPropsLoad(); aiMeterLoad(); aiPaint(); aiNudge();
+  aiDialLoad(); aiAutoLoad(); aiPropsLoad(); aiMeterLoad(); aiSinceLoad(); aiPaint(); aiNudge();
+  if(aiSince.n||aiPending().length) draw();          /* say what happened while the app was closed */
 }
 function aiPaint(){
   if(!$('ai-state')) return;
@@ -3355,6 +3362,7 @@ async function aiAutoRun(){
   aiRunsThisHour.push(Date.now());
   try{
     const r=await aiRun(pool,'on its own');
+    aiDid(r.done); draw();
     if(r.asked) flash(plural(r.asked,'suggestion','suggestions')+' from the AI.','See them',openProps);
     else if(r.done) flash(aiLast||'Sorted.','Undo',()=>{ ui.tab='changed'; draw(); window.scrollTo(0,0); });
   }catch(e){
@@ -3442,6 +3450,26 @@ async function aiOne(id){
     const r=await aiRun([n],'one note');
     if(r.asked) openProps(); else flash(aiLast||'Nothing to change.');
   }catch(e){ flash('The AI couldn’t answer: '+aiFriendly(e)); log('ERROR','ai one note: '+(e&&e.message)); }
+}
+/* A correction is the most useful example there is, so it goes straight into
+   the brief: next time, this note is what that type looks like. */
+
+/* What happened while he was not looking. Anything the AI did on its own is
+   counted here so the notes list can say so in one line, instead of him having
+   to notice that something moved. */
+const AISEEN_KEY=APP.key+'-aiseen';
+let aiSince={n:0,at:0};
+function aiSinceLoad(){ try{ const v=JSON.parse(localStorage.getItem(AISEEN_KEY)||'null'); if(v&&typeof v==='object') aiSince={n:+v.n||0,at:+v.at||0}; }catch(e){} }
+function aiSinceSave(){ try{ localStorage.setItem(AISEEN_KEY,JSON.stringify(aiSince)); }catch(e){} }
+function aiDid(n){ if(!n) return; aiSince={n:aiSince.n+n,at:Date.now()}; aiSinceSave(); }
+function aiSeen(){ if(!aiSince.n) return; aiSince={n:0,at:0}; aiSinceSave(); draw(); }
+
+function aiTeach(n){
+  const t=typeOf(n); if(!t||!exOK(n)) return;
+  const ex=(t.ex||[]).filter(id=>id!==n.id);
+  ex.unshift(n.id);
+  t.ex=ex.slice(0,3); t.u=Date.now();
+  log('ai-brief','"'+clip(n.text,40)+'" is now an example of '+t.name);
 }
 function aiNo(it){
   const n=noteById(it.note); if(!n) return;
