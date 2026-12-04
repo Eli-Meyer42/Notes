@@ -131,6 +131,9 @@ the notes when combining, so the nothing-lost check stays green.
 | On its own | `notes-v1-aiauto`, on by default. `aiNudge()` on a new unsorted note, `aiAutoRun()` after the wait. Twelve runs an hour at most, nothing offline, and a refused key switches it off. |
 | Learning | `aiLearn()` writes a rule when the AI has filed three notes starting with the same word to the same type and he has not overruled any of them. `aiRetire()` turns a rule off after two corrections. |
 | The meter | `notes-v1-aimeter`, this month only: requests, notes, tokens in/out/cached, and a cost at $1 / $5 / $0.10 per million. |
+| Putting it back | `notes-v1-aiundo` holds the state of every note the last run touched before it touched it, so **Put it all back** returns the whole run. Suggestions he was asked about leave nothing to put back. |
+| When it goes wrong | A batch that fails is skipped, not fatal: the ones already read are kept and the result says some of it did not go through. A 429 or a 5xx waits (up to 20s, honouring `retry-after`) and asks once more. A bad key, no credit or a spending cap stop straight away. Cache marks go on only above `AI_CACHE_MIN`, and a 400 with them on retries without them. |
+| What it will not suggest | A type the note already has, or labels it already carries, are dropped before anything is suggested, so agreeing with him produces no card. A to-do with more than one job in it becomes one to-do each. |
 
 A note the AI rewrote keeps his own words in `was` and the AI's reason in
 `aiwhy`, so it shows up under Changed with one line saying what it did and a

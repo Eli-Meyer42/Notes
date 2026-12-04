@@ -1,10 +1,10 @@
 # What happened while you were away
 
-Branch `overnight`, Builds 44 to 57. Nothing touched `main`, the live site, your
-real notes or the shared data. 1,054 checks pass.
+Branch `overnight`, Builds 44 to 61. Nothing touched `main`, the live site, your
+real notes or the shared data. 1,070 checks pass.
 
 To see it: **[open the pull request](https://github.com/Eli-Meyer42/Notes/compare/main...overnight)**.
-When you merge it, check Settings says **Build 57 · 4 Dec 2026**.
+When you merge it, check Settings says **Build 61 · 4 Dec 2026**.
 
 ---
 
@@ -109,7 +109,11 @@ twelve automatic runs an hour, and the counter is right there.
   something that reads like an order, the AI is told plainly that notes are
   things you wrote to yourself.
 - **One bad batch doesn't cost the good ones.** Each batch is kept as it comes
-  back.
+  back, and being told to slow down means waiting and asking again, not giving up.
+- **It never suggests what is already true.** Your notes are already filed, so if
+  it agrees with where one is, you get no card at all.
+- **Two jobs in one breath become two to-dos.** "Call the plumber and book the
+  car" does not stay as one line with both in it.
 - **Everything new survives.** A ticked to-do, the kept original, both reasons,
   your definitions, your examples, a learned rule — all tested across two phones
   and a backup, and none of it readable in the cloud copy.
