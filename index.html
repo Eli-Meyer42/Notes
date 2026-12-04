@@ -387,11 +387,13 @@
   .dialrow{display:flex;gap:10px;align-items:flex-start;padding:10px 11px;border:1px solid var(--line);
     border-radius:12px;margin-bottom:7px;background:var(--surface);cursor:pointer;}
   .dialrow.on{border-color:var(--ink);background:var(--tile);}
-  .dialrow input{margin:2px 0 0;flex:none;accent-color:var(--ink);}
-  .dialrow span{display:block;}
+  .dialrow input{width:18px;height:18px;min-width:0;margin:2px 0 0;flex:none;accent-color:var(--ink);}
+  .dialrow>span{flex:1;min-width:0;}
   .dialrow b{display:block;font-size:14.5px;font-weight:600;}
   .dialrow small{display:block;margin-top:2px;font-size:12.5px;line-height:1.35;color:var(--soft);}
   .prop.ai{border-left:3px solid var(--accent);padding-left:11px;}
+  .askpick{margin-top:10px;}
+  .askpick .chip{cursor:pointer;border:0;font:inherit;}
   .aitag{display:inline-block;margin-bottom:5px;font-size:11px;font-weight:600;letter-spacing:.04em;
     text-transform:uppercase;color:var(--accent);}
   .chgwhy{margin:0;font-size:13px;line-height:1.4;color:var(--soft);}
@@ -825,7 +827,7 @@ const APP={
   title:   'Notes',               // shown in the header
   key:     'notes-v1',            // local storage key, unique per app
   dbPath:  'notes/main',          // Firebase branch, unique per app
-  build:   'Build 47 · 4 Dec 2026',
+  build:   'Build 48 · 4 Dec 2026',
   links:[                         // shown in settings
     {label:'Stored data',       url:'https://console.firebase.google.com/project/shopping-eb9b3/database/shopping-eb9b3-default-rtdb/data/~2Fnotes~2Fmain'},
     {label:'Firebase console',  url:'https://console.firebase.google.com/project/shopping-eb9b3/overview'},
@@ -1244,7 +1246,7 @@ function drawNotes(){
     '<button class="btn small" data-act="chg-all" data-id="undo">Put them all back</button></div>';
   if(!live.length&&!arch.length) h=h.replace(sortRowHTML(),'')+emptyNotesHTML(terms);
   else{
-    if(pinned.length) h+=secHTML('Pinned')+gridHTML(pinned);
+    if(pinned.length) h+=secHTML('Pinned')+(pinned.length===1?"<div class=\"cols\"><div class=\"col\">"+cardHTML(pinned[0])+"</div></div>":gridHTML(pinned));
     if(rest.length) h+=(pinned.length?secHTML('Others'):'')+gridHTML(rest);
     if(arch.length) h+=secHTML('Archived')+gridHTML(arch);
   }
@@ -2252,6 +2254,14 @@ function act(a,id,el){
     case 'brief-swap': briefSwap(id); break;
     case 'todo-tick': todoTick(id); break;
     case 'comb-pick': doCombine(id); break;
+    case 'prop-file': {                           /* he files it himself from the card, in one tap */
+      const [pid,tid]=String(id).split('|'), it=pendingProps().find(x=>x.id===pid), n=it&&noteById(it.note), t=typeById(tid);
+      if(!it||!n||!t) break;
+      n.type=t.id; n.typeBy='hand'; n.rule=''; clearAsk(n); n.updated=Date.now();
+      data.decided[it.id]='y'; propsChanged=true; if(it.src==='ai') aiPropsSave();
+      log('note-type','"'+clip(n.text,40)+'" → '+t.name+' (from the AI’s question)');
+      save(); fillProps(); aiLearn(); flash('Filed as '+t.name+'.');
+      break; }
     case 'open': openNote(id); break;
     case 'line': { const [nid,i]=String(id).split(':'); toggleLine(nid,+i); break; }
     case 'todo-clear': todoClear(); break;
@@ -2557,7 +2567,9 @@ function propAction(it,count){
   const many=count>1, x=propExtras(it), file=it.type?'file '+(many?'them':'it')+' as '+typeChip(it.type):'';
   const tail=parts=>{ parts=parts.filter(Boolean); return parts.length?' and '+parts.join(', '):''; };
   const cap=t=>t.charAt(0).toUpperCase()+t.slice(1);
-  if(it.kind==='file'){ const all=[it.type?'file '+(many?count+' notes':'')+' as '+typeChip(it.type):''].concat(many?x.map(t=>t.replace(/ it/g,' them')):x).filter(Boolean); return cap((all.join(', ')||'no change').replace('file  as','file as')); }
+  if(it.kind==='file'){
+    if(it.ask===true&&!it.type) return many?count+' it is not sure about':'It is not sure where this one goes';
+    const all=[it.type?'file '+(many?count+' notes':'')+' as '+typeChip(it.type):''].concat(many?x.map(t=>t.replace(/ it/g,' them')):x).filter(Boolean); return cap((all.join(', ')||'no change').replace('file  as','file as')); }
   if(it.kind==='edit') return (Array.isArray(it.drops)&&it.drops.length?'Remove the header':'Reword this note')+tail([file].concat(x));
   if(it.kind==='combine') return 'Combine '+propIds(it).length+' notes into one'+tail([file].concat(x));
   if(it.kind==='trash') return 'Move to the trash';
@@ -2596,14 +2608,18 @@ function propCardHTML(g){
   const it=g.items[0], many=g.items.length>1, blocked=propBlocked(it), warn=many?'':propWarn(it);
   let b='';
   if(many) b=g.items.map(x=>'<label class="pk"><input type="checkbox" checked data-pid="'+esc(x.id)+'"><span>'+esc((noteById(x.note)||{text:''}).text)+'</span></label>'+(propWarn(x)?'<p class="pwarn">'+esc(propWarn(x))+'</p>':'')).join('');
-  else if(it.kind==='file'||it.kind==='trash') b=noteBox(it.note);
+  else if(it.kind==='file'||it.kind==='trash') b=noteBox(it.note)+
+    ((it.kind==='file'&&it.ask===true&&!it.type&&!many)?'<p class="pfine">File it now:</p><div class="chips askpick">'+
+      liveTypes().map(t=>'<button class="chip tint" style="--tc:'+t.color+'" data-act="prop-file" data-id="'+esc(it.id+'|'+t.id)+'">'+esc(t.name)+'</button>').join('')+'</div>':'');
   else if(it.kind==='edit'){ const n=noteById(it.note); b='<div class="pnote">'+diffInline(n?n.text:'',String(it.text||''))+'</div>'; }
   else if(it.kind==='combine') b=pnote(it.text||'')+'<details><summary>The '+propIds(it).length+' notes it comes from</summary>'+propIds(it).map(noteBox).join('')+'<p class="pfine">The first becomes the combined note. The others move to the trash.</p></details>';
   else if(it.kind==='split') b=noteBox(it.note)+'<p class="pfine">becomes</p>'+(it.parts||[]).map((t,i)=>pnote(t)+(Array.isArray(it.partTypes)&&it.partTypes[i]!==undefined?'<p class="pfine">→ '+esc(it.partTypes[i]||'Unsorted')+'</p>':'')).join('');
   else if(it.kind==='rule') b='<div class="pnote">If a note '+esc(ruleText({cond:it.cond,words:it.words||[]}))+', file it as '+typeChip(it.type||'?')+(it.label?' and label it '+esc(it.label):'')+(it.pin?' and pin it':'')+'.<br>It goes '+(it.first?'first':'last')+' in the list.</div>';
   else if(it.kind==='todo') b=noteBox(it.note)+'<p class="pfine">and these go on the to-do list</p>'+(it.todos||[]).map(t=>pnote('☐ '+t)).join('');
   else if(it.kind==='type'||it.kind==='label') b='<div class="pnote">'+esc(it.name||'')+(it.rename?' → '+esc(it.rename):'')+'</div>';
-  const yes=many?'<button class="btn primary" data-act="grp-yes" data-id="'+esc(g.items.map(x=>x.id).join(' '))+'">Yes to '+g.items.length+'</button>':(blocked?'':'<button class="btn primary" data-act="prop-yes" data-id="'+esc(it.id)+'">Yes</button>');
+  const askOne=it.kind==='file'&&it.ask===true&&!it.type&&!many;
+  const yes=many?'<button class="btn primary" data-act="grp-yes" data-id="'+esc(g.items.map(x=>x.id).join(' '))+'">Yes to '+g.items.length+'</button>'
+    :(blocked?'':'<button class="btn'+(askOne?'':' primary')+'" data-act="prop-yes" data-id="'+esc(it.id)+'">'+(askOne?'Decide later':'Yes')+'</button>');
   const no=many?'<button class="btn" data-act="grp-no" data-id="'+esc(g.items.map(x=>x.id).join(' '))+'">No to all</button>':'<button class="btn" data-act="prop-no" data-id="'+esc(it.id)+'">'+(blocked?'Dismiss':'No')+'</button>';
   return '<div class="prop'+(it.src==='ai'?' ai':'')+'">'+(it.src==='ai'?'<span class="aitag">the AI</span>':'')+'<h4>'+propAction(it,g.items.length)+'</h4>'+(it.why&&!many?'<p class="pwhy">'+esc(it.why)+'</p>':'')+b+(warn?'<p class="pwarn">'+esc(warn)+'</p>':'')+'<div class="pbtn">'+yes+no+'</div></div>';
 }

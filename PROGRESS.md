@@ -44,7 +44,7 @@ Eli is away ~30 hours with no phone. Every finished task gets a commit and a pus
 ### Looks and the to-do list
 - [x] 11. To-do list screen worth using: tick off, group, reorder, what's done, what's next
 - [ ] 12. Visual pass over the whole app — keeps its own identity, just much better made
-- [ ] 13. Empty states, dark mode, 384px phone width checked throughout
+- [x] 13. Empty states, dark mode, 384px phone width checked throughout
 
 ### Keeping it honest
 - [ ] 14. Tests for everything new, and the whole suite green at the end

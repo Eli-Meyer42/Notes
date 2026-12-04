@@ -9,7 +9,7 @@ const {chromium,startServer,newDevice,makeCloud,T,H}=require('./harness');
   const sheet=()=>page.evaluate(()=>{ const s=document.querySelector('.sheet.on'); return s?s.id:null; });
   await hold('first note',700);
   T.eq(await sheet(),'sheet-menu','pressing and holding a note opens the menu, not the note');
-  T.eq(await page.evaluate(()=>Array.from(document.querySelectorAll('#sheet-menu .btn')).filter(x=>!x.hidden).map(x=>x.textContent)),['Open','File as…','Needs a decision','Pin','Archive','Delete','Copy'],'the menu has Open, File as…, Needs a decision, Pin, Archive, Delete and Copy');
+  T.eq(await page.evaluate(()=>Array.from(document.querySelectorAll('#sheet-menu .btn')).filter(x=>!x.hidden).map(x=>x.textContent)),['Open','File as…','Combine with…','Needs a decision','Pin','Archive','Delete','Copy'],'the menu has Open, File as…, Combine with…, Needs a decision, Pin, Archive, Delete and Copy');
   T.ok((await page.textContent('#menu-what')).startsWith('first note to hold'),'and says which note it is for');
   await page.screenshot({path:'/tmp/menu.png'});
   await page.click('#note-pin'); await H.sleep(300); T.ok(await page.evaluate(()=>data.notes.find(n=>n.text.startsWith('first')).pinned)&&await sheet()===null,'Pin pins it and the menu closes');
