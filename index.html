@@ -835,7 +835,7 @@ const APP={
   title:   'Notes',               // shown in the header
   key:     'notes-v1',            // local storage key, unique per app
   dbPath:  'notes/main',          // Firebase branch, unique per app
-  build:   'Build 54 · 4 Dec 2026',
+  build:   'Build 55 · 4 Dec 2026',
   links:[                         // shown in settings
     {label:'Stored data',       url:'https://console.firebase.google.com/project/shopping-eb9b3/database/shopping-eb9b3-default-rtdb/data/~2Fnotes~2Fmain'},
     {label:'Firebase console',  url:'https://console.firebase.google.com/project/shopping-eb9b3/overview'},
@@ -3212,16 +3212,26 @@ function aiNotesBlock(batch){
   }).join('\n\n');
 }
 
+/* Caching only pays, and is only accepted, once there is enough to cache.
+   Below that the marks are left off rather than risking a refused request. */
+const AI_CACHE_MIN=4000;                   /* characters of instructions plus brief: about a thousand tokens */
+const aiWorthCaching=(system,blocks)=>(String(system).length+blocks.filter(b=>b.cache).reduce((n,b)=>n+b.text.length,0))>=AI_CACHE_MIN;
+
 /* The one place a request goes out. Everything else here hands it a batch. */
-async function aiCall(system,blocks,maxTokens){
+async function aiCall(system,blocks,maxTokens,noCache){
   if(!aiKey) throw new Error('no key saved');
+  const mark=!noCache&&aiWorthCaching(system,blocks);
   const body={model:AI_MODEL,max_tokens:maxTokens||1200,
-    messages:[{role:'user',content:blocks.map(b=>b.cache?{type:'text',text:b.text,cache_control:{type:'ephemeral'}}:{type:'text',text:b.text})}]};
-  if(system) body.system=[{type:'text',text:system,cache_control:{type:'ephemeral'}}];
+    messages:[{role:'user',content:blocks.map(b=>(b.cache&&mark)?{type:'text',text:b.text,cache_control:{type:'ephemeral'}}:{type:'text',text:b.text})}]};
+  if(system) body.system=mark?[{type:'text',text:system,cache_control:{type:'ephemeral'}}]:system;
   const r=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',
     headers:{'content-type':'application/json','x-api-key':aiKey,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},
     body:JSON.stringify(body)});
   let j=null; try{ j=await r.json(); }catch(e){}
+  if(!r.ok&&r.status===400&&mark&&!noCache){      /* if caching is ever refused, ask again plainly rather than failing */
+    log('ai','the request was refused with the cache marks on, asking again without them');
+    return aiCall(system,blocks,maxTokens,true);
+  }
   if(!r.ok){
     const m=(j&&j.error&&j.error.message)||'';
     throw new Error(r.status===401?'Anthropic refused the key (wrong, or deleted)'

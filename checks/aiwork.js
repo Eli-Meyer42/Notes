@@ -24,7 +24,9 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
   T.eq(call.model,'claude-haiku-5-5','it asks Haiku');
   T.eq(call.messages.length,1,'one request, not one per note');
   T.ok(/kinds of note I keep/.test(call.messages[0].content[0].text),'the brief goes first');
-  T.ok(call.messages[0].content[0].cache_control&&call.system[0].cache_control,'the brief and the instructions are marked for caching, so a batch pays once');
+  T.ok(await page.evaluate(()=>aiWorthCaching(AI_SYSTEM,[{text:buildBrief(),cache:true}])===((AI_SYSTEM+buildBrief()).length>=AI_CACHE_MIN)),
+    'the brief is its own block, marked for caching once there is enough of it to cache (checks/airehearse.js proves it at his size)');
+  T.ok(await page.evaluate(()=>AI_SYSTEM.length>1200),'the instructions themselves are a good chunk of what gets cached');
   T.ok(/Note 1:/.test(call.messages[0].content[1].text)&&/Note 2:/.test(call.messages[0].content[1].text),'the notes are numbered in the second part');
   T.ok(!/sk-ant/.test(JSON.stringify(call)),'the key is in the header, never in the words sent');
   T.eq(call.messages[0].content[1].cache_control,undefined,'the notes themselves are not cached');
@@ -130,6 +132,17 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
   T.ok(/\$|cent/.test(meter),'and roughly what it cost');
   T.ok(await page.evaluate(()=>{ aiMeter={cin:2000000,cout:100000,ccache:0,calls:9,notes:40,month:aiMonth()}; return aiMeterWord().includes('$2.50'); }),'the arithmetic is right at a bigger number');
 
+  T.section('Caching is only asked for when there is enough to cache');
+  await clear();
+  T.ok(await page.evaluate(()=>{ const was=AI_SYSTEM; return !aiWorthCaching('tiny',[{text:'also tiny',cache:true}]); }),'a tiny request carries no cache marks at all');
+  dev.ai.fail={status:400,message:'cache_control is not supported for this request'};
+  const n400=dev.ai.calls.length;
+  await page.evaluate(()=>aiCall(AI_SYSTEM,[{text:'x'.repeat(5000),cache:true}],100).catch(()=>{})); await sleep(900);
+  T.eq(dev.ai.calls.length,n400+2,'a refusal over the cache marks is tried again once without them');
+  T.ok(dev.ai.calls[n400].body.messages[0].content[0].cache_control,'the first try had them');
+  T.eq(dev.ai.calls[n400+1].body.messages[0].content[0].cache_control,undefined,'and the second had none');
+  dev.ai.fail=null;
+
   T.section('When it goes wrong it says so in plain words');
   await clear();
   await page.evaluate(()=>{ aiMeter={cin:0,cout:0,ccache:0,calls:0,notes:0,month:aiMonth()}; aiMeterSave(); });
@@ -150,6 +163,6 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
   const n2=dev.ai.calls.length;
   await page.evaluate(()=>aiRun(unsortedPool(),'x').catch(()=>{})); await sleep(600);
   T.eq(dev.ai.calls.length,n2,'with no key saved, nothing is sent at all');
-  T.eq(dev.errors.filter(e=>!/401 \(Unauthorized\)/.test(e)),[],'no page errors (the stand-in\u2019s refused key aside)');
+  T.eq(dev.errors.filter(e=>!/40[01] \((Unauthorized|Bad Request)\)/.test(e)),[],'no page errors (the stand-in\u2019s refusals aside)');
   console.log('\n'+T.pass+' passed, '+T.fail+' failed'); await b.close(); srv.close(); process.exit(T.fail?1:0);
  }catch(e){ console.log('THREW '+e.message.split('\n').slice(0,5).join(' | ')); process.exit(1); } })();
