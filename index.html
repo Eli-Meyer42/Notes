@@ -833,7 +833,7 @@ const APP={
   title:   'Notes',               // shown in the header
   key:     'notes-v1',            // local storage key, unique per app
   dbPath:  'notes/main',          // Firebase branch, unique per app
-  build:   'Build 50 · 4 Dec 2026',
+  build:   'Build 51 · 4 Dec 2026',
   links:[                         // shown in settings
     {label:'Stored data',       url:'https://console.firebase.google.com/project/shopping-eb9b3/database/shopping-eb9b3-default-rtdb/data/~2Fnotes~2Fmain'},
     {label:'Firebase console',  url:'https://console.firebase.google.com/project/shopping-eb9b3/overview'},
@@ -2567,10 +2567,11 @@ const propIds=it=>Array.isArray(it.sources)?it.sources:(it.note?[it.note]:[]);
 function propWarn(it){
   const ids=propIds(it);
   if(ids.some(id=>!noteById(id))) return 'A note this refers to no longer exists, so it can’t be applied.';
+  if(ids.some(id=>noteById(id).trashed)) return 'A note this refers to is in the trash now, so it can’t be applied.';
   if(it.seen&&ids.some(id=>it.seen[id]&&noteById(id).updated>it.seen[id])) return 'A note here has changed since Claude read it. Check the preview before saying yes.';
   return '';
 }
-const propBlocked=it=>propIds(it).some(id=>!noteById(id))||(it.kind==='combine'&&propIds(it).length<2)||(it.kind==='todo'&&!(it.todos||[]).length)||((it.kind==='combine'||it.kind==='edit')&&!String(it.text||'').trim());
+const propBlocked=it=>propIds(it).some(id=>{ const n=noteById(id); return !n||n.trashed; })||(it.kind==='combine'&&propIds(it).length<2)||(it.kind==='todo'&&!(it.todos||[]).length)||((it.kind==='combine'||it.kind==='edit')&&!String(it.text||'').trim());
 /* One line saying what a suggestion does, in plain words: "File as [Quote]", "Combine 3 notes into one". */
 function typeChip(name){
   const t=liveTypes().find(x=>lc(x.name)===lc(name));
@@ -3166,11 +3167,14 @@ function aiPropsSave(){ try{ localStorage.setItem(AIPROPS_KEY,JSON.stringify(aiP
 
 /* Notes this one might belong with, worked out on the phone for nothing, so the
    request carries three candidates instead of every note he has. */
+let nearCache=null;                      /* one word list per note per batch, not one per pair */
 function nearNotes(note,k){
   const words=t=>{ const seen={}; return lc(t).split(/[^\p{L}\p{N}']+/u).filter(w=>w.length>3&&!STOPWORDS.includes(w)&&!seen[w]&&(seen[w]=1)); };
-  const a=words(note.text); if(a.length<2) return [];
+  if(!nearCache) nearCache=new Map();
+  const wordsOf=n=>{ let w=nearCache.get(n.id); if(!w){ w=words(n.text); nearCache.set(n.id,w); } return w; };
+  const a=wordsOf(note); if(a.length<2) return [];
   return data.notes.filter(n=>n!==note&&!n.trashed&&n.text.trim().length>8)
-    .map(n=>{ const b=words(n.text), hit=a.filter(w=>b.includes(w)).length;
+    .map(n=>{ const b=wordsOf(n), hit=a.filter(w=>b.includes(w)).length;
       return {n:n,score:hit?hit/Math.sqrt(Math.min(a.length,b.length)||1):0,hit:hit}; })
     .filter(x=>x.hit>=2&&x.score>=0.5).sort((x,y)=>y.score-x.score).slice(0,k||3).map(x=>x.n);
 }
@@ -3191,6 +3195,7 @@ const AI_SYSTEM=
 'Leaving a note alone is better than guessing. Their examples are what their types mean. Do not moralise, do not flatter, do not comment on the content.';
 
 function aiNotesBlock(batch){
+  nearCache=new Map();
   return batch.map((n,i)=>{
     const near=nearNotes(n,3);
     return 'Note '+(i+1)+(n.src==='voice'?' (dictated)':'')+':\n'+n.text.slice(0,1200)+
