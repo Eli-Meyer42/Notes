@@ -51,6 +51,8 @@ Eli is away ~30 hours with no phone. Every finished task gets a commit and a pus
 - [x] 18. One line in the notes list saying what the AI did while he was away
 - [x] 19. Adversarial checks on everything the AI could answer, so a strange answer can never damage a note
 - [x] 20. Faster batch building (word lists cached per run)
+- [x] 21. A rehearsal at his size: 13 types, 120 notes, 30 unsorted in two requests
+- [x] 22. Accessibility and 384px checks on every new screen, light and dark
 
 ### Keeping it honest
 - [x] 14. Tests for everything new, and the whole suite green at the end

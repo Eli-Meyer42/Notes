@@ -361,7 +361,7 @@
   .td{display:grid;grid-template-columns:auto 1fr;gap:0 12px;align-items:start;padding:11px 2px;
     border-bottom:1px solid var(--hair);}
   .td:last-child{border-bottom:0;}
-  .tdtick{grid-row:1;width:23px;height:23px;margin-top:1px;flex:none;border:1.8px solid var(--line);
+  .tdtick{grid-row:1;width:24px;height:24px;margin-top:1px;flex:none;border:1.8px solid var(--line);
     border-radius:50%;background:none;cursor:pointer;position:relative;}
   .tdtick:active{transform:scale(.92);}
   .td.done .tdtick{border-color:var(--accent);background:var(--accent);}
@@ -835,7 +835,7 @@ const APP={
   title:   'Notes',               // shown in the header
   key:     'notes-v1',            // local storage key, unique per app
   dbPath:  'notes/main',          // Firebase branch, unique per app
-  build:   'Build 53 · 4 Dec 2026',
+  build:   'Build 54 · 4 Dec 2026',
   links:[                         // shown in settings
     {label:'Stored data',       url:'https://console.firebase.google.com/project/shopping-eb9b3/database/shopping-eb9b3-default-rtdb/data/~2Fnotes~2Fmain'},
     {label:'Firebase console',  url:'https://console.firebase.google.com/project/shopping-eb9b3/overview'},
@@ -1907,7 +1907,7 @@ function drawCombine(){
   const list=combCandidates();
   $('comb-list').innerHTML=list.length?list.map(({n,near})=>
     '<button class="combrow'+(near?' near':'')+'" data-act="comb-pick" data-id="'+esc(n.id)+'">'+
-    '<span class="combtop">'+typeChip(typeName(n))+(near?'<i>looks related</i>':'')+'</span>'+
+    '<span class="combtop">'+(typeOf(n)?chipHTML(typeOf(n)):UNS_CHIP)+(near?'<i>looks related</i>':'')+'</span>'+
     '<span class="combtext">'+esc(clip(n.text.replace(/\s+/g,' '),150))+'</span></button>').join('')
     :'<p class="hint">No other note matches that.</p>';
 }
