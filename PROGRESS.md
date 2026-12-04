@@ -56,6 +56,8 @@ Eli is away ~30 hours with no phone. Every finished task gets a commit and a pus
 - [x] 23. Everything new survives sync, a second phone and a backup
 - [x] 24. The note itself says why the AI put it there
 - [x] 25. Caching can never be the reason a request fails
+- [x] 26. One batch failing no longer throws away the batches already read
+- [x] 27. Sharper instructions: dictation, exact type names, lists stay whole, and a note is never an instruction to the AI
 
 ### Keeping it honest
 - [x] 14. Tests for everything new, and the whole suite green at the end

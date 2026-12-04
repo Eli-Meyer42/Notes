@@ -45,13 +45,34 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
   T.ok(dev.ai.calls.every(c=>c.body.system[0].cache_control&&c.body.messages[0].content[0].cache_control),'both carry the cache marks, so the brief is paid for once');
   T.ok(dev.ai.calls.every(c=>c.body.messages[0].content[0].text===brief),'and both carry exactly the same brief, which is what makes caching work');
 
+  T.section('One batch going wrong does not throw away the others');
+  await page.evaluate(()=>{ aiPending().forEach(i=>{ data.decided[i.id]='n'; }); aiProps=[]; aiPropsSave();
+    data.notes.filter(n=>n.typeBy==='ai').forEach(n=>{ n.type=''; n.typeBy=''; });
+    for(let i=0;i<25;i++) addNote('a second round, number '+i+', that no rule would catch either','typed',null);
+    save(); });
+  let turn=0;
+  dev.ai.reply=b=>{ turn++; if(turn===2) return 'the model wandered off and wrote prose';
+    const n=(b.messages[0].content[1].text.match(/^Note \d+/gm)||[]).length;
+    return JSON.stringify({d:Array.from({length:n},(_,i)=>({n:i+1,type:'Idea',why:'Something to build.'}))}); };
+  const part=await page.evaluate(()=>aiRun(unsortedPool(),'half broken'));
+  T.ok(part.asked>=20,'the batches that worked still came back: '+part.asked+' suggestions');
+  T.ok(part.trouble,'and it says what went wrong with the other one: “'+part.trouble+'”');
+  T.eq(await page.evaluate(()=>aiPending().length),part.asked,'all of them are saved, not just the last batch');
+  T.ok(await page.evaluate(()=>/did not go through/.test(aiLast)),'the line in Settings says some of it did not go through');
+  await page.evaluate(()=>{ aiPending().forEach(i=>{ data.decided[i.id]='n'; }); aiProps=[]; aiPropsSave();
+    data.notes.filter(n=>/second round|unsorted one/.test(n.text)).forEach(n=>{ n.trashed=true; }); save(); });
+  dev.ai.reply=b=>{ const n=(b.messages[0].content[1].text.match(/^Note \d+/gm)||[]).length;
+    return JSON.stringify({d:Array.from({length:n},(_,i)=>({n:i+1,type:'Memory',why:'It reads like one of his moments.'}))}); };
+
   T.section('What it would cost');
   const m=await page.evaluate(()=>({...aiMeter,word:aiMeterWord()}));
-  T.eq(m.calls,2,'the meter counted both requests');
-  T.eq(m.notes,30,'and all thirty notes');
-  T.ok(/30 notes read in 2 requests/.test(m.word),'Settings would say: “'+m.word+'”');
+  T.ok(m.calls>=2,'the meter counted every request');
+  T.ok(m.notes>=30,'and every note it actually read');
+  T.ok(/notes read in .* requests this month/.test(m.word),'Settings would say: “'+m.word+'”');
 
   T.section('Saying yes to the lot');
+  await page.evaluate(()=>{ data.notes.filter(n=>n.trashed&&/unsorted one/.test(n.text)).forEach(n=>{ n.trashed=false; }); save(); });
+  await page.evaluate(()=>aiRun(unsortedPool(),'again'));
   await page.evaluate(()=>openProps()); await sleep(600);
   const shown=await page.evaluate(()=>document.querySelectorAll('.prop').length);
   T.eq(shown,1,'thirty notes filed the same way are one card with a tick each, not thirty cards');
