@@ -39,3 +39,8 @@ Firebase, Google Fonts, the speech recogniser and the GitHub API, so nothing lea
 | secure.js | the passphrase: setting it, the wrong one, losing it, and what the cloud actually holds |
 | readout.js | writing the notes out to read, and the history inside the app |
 | listrule.js | what counts as a list, against the shapes in his real notes |
+| aiwork.js | the AI doing the work: one batched request, the brief and caching, his yes, the dial, learned rules, the meter, plain-word errors |
+| aiauto.js | reading new notes on its own, and the brakes: batching, rules first, the off switch, twelve an hour, offline, a bad key |
+| brief.js | what the AI will know about him: his words, his own notes as examples, swapping one, seeing exactly what would be sent |
+| todo.js | the To-do tab as a list: adding, ticking, undo, the count, clearing done, tick lines, pinned first |
+| combine.js | combining by hand and by the AI's suggestion, with undo and the draft line |

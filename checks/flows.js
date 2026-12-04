@@ -91,7 +91,7 @@ const {chromium,startServer,newDevice,T,H}=require('./harness');
     await H.menu(page,'todo call the bank'); T.eq(await page.textContent('#note-pin'),'Unpin','pin button flips to Unpin'); await H.close(page);
     n=await H.note(page,'todo call the bank');
     T.ok(n.pinned&&n.labels[0]==='Money','note is pinned and labelled Money');
-    T.eq(await page.evaluate(()=>Array.from(document.querySelectorAll('#main .sec')).map(s=>s.textContent)),['Pinned','Others'],'Pinned and Others sections appear');
+    T.eq(await page.evaluate(()=>Array.from(document.querySelectorAll('#main .sec')).map(s=>s.textContent)),['Pinned','Everything else'],'Pinned and Everything else sections appear');
     T.ok(await page.evaluate(()=>document.querySelector('#main .cols .note .ntext').textContent==='todo call the bank'),'pinned note is first');
     await page.click('#btn-labels'); await H.waitSheet(page,'sheet-labels');
     T.eq(await page.textContent('#labels-list .lpick'),'Money1','labels sheet lists Money with its count');

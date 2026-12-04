@@ -9,8 +9,17 @@ no build step, hosted on GitHub Pages, data in Firebase Realtime Database.
 - **Capture.** Type or dictate. The text is saved exactly as written.
 - **Rules.** When a note is saved, the rules run from the top and the first one
   that matches sets the note's type. No AI is involved.
-- **Unsorted.** A note that matches no rule stays Unsorted. That pile is the
-  gap AI is meant to bridge later.
+- **The AI.** A note no rule catches waits about twenty seconds and then goes
+  to the AI with everything else unsorted, as one request. It answers with a
+  decision per note: where it goes, labels, a tidy of the wording, a split, a
+  merge into a note that already exists, to-dos buried inside it, or a plain
+  "I can't tell" with the reason. A dial decides whether those happen on their
+  own or wait for a yes.
+- **Rules are AI decisions that got cheap.** Three right answers on the same
+  shape of note and the app writes the rule itself, so that shape stops costing
+  anything. A rule corrected twice turns itself off.
+- **Unsorted.** With no key saved, or the AI switched off, a note that matches
+  no rule simply stays Unsorted, exactly as before.
 - **By hand.** Any note's type can be set by hand, and the rules then leave it alone.
 - **Keep-style organising.** Labels, pin, archive, trash and search.
 
@@ -108,9 +117,42 @@ since. `combine` keeps the first source and moves the others to the trash.
 `type` and `labels` are names; missing ones are created. Keep the words of
 the notes when combining, so the nothing-lost check stays green.
 
-## AI key
+## The AI
 
-Settings → **AI** holds an Anthropic API key. It lives only in the local storage slot `shop-ai-1`, the same slot the Shopping app uses, so one paste serves both apps. It is not in the code, the synced state, the activity log, or anything sent to GitHub; it leaves the phone only in a request to `api.anthropic.com`. `askAI(prompt, maxTokens)` is the one way to ask. Nothing in Notes uses it yet; any future feature must check `aiKey` and work without one.
+| Piece | Where |
+|---|---|
+| The key | `shop-ai-1` in this browser's storage, shared with the Shopping app. Never in the code, never synced, never in the log, never sent to GitHub. |
+| The brief | `buildBrief()` — his types with a definition in his own words (`type.def`) and up to three of his own hand-filed notes as examples (`type.ex`). Settings → AI → *What the AI will know about me* shows it and lets him edit it. |
+| The request | `aiCall(system, blocks, maxTokens)`. The instructions and the brief are marked `cache_control: ephemeral`, so a batch pays for them once. Model: `claude-haiku-5-5`. |
+| The batch | `aiRun(notes)` — up to 20 notes a request, each numbered, each carrying up to three candidate notes it might belong with, found on the phone by word overlap (`nearNotes`). |
+| The answer | `{"d":[{n, type, labels, tidy, split, combine, todos, ask, why}]}`, parsed by `aiParse`, turned into suggestion items by `aiItems`. |
+| The review | The same sheet Claude's suggestions use. An AI item carries `src:'ai'` and is stored on the phone in `notes-v1-aiprops`; his yes or no is recorded in the synced `decided` map. |
+| The dial | `notes-v1-aidial`: `ask` (default), `unsure`, `auto`. `aiNeedsHim(item)` decides. Splitting, combining and the trash ask until `auto`. |
+| On its own | `notes-v1-aiauto`, on by default. `aiNudge()` on a new unsorted note, `aiAutoRun()` after the wait. Twelve runs an hour at most, nothing offline, and a refused key switches it off. |
+| Learning | `aiLearn()` writes a rule when the AI has filed three notes starting with the same word to the same type and he has not overruled any of them. `aiRetire()` turns a rule off after two corrections. |
+| The meter | `notes-v1-aimeter`, this month only: requests, notes, tokens in/out/cached, and a cost at $1 / $5 / $0.10 per million. |
+
+A note the AI rewrote keeps his own words in `was` and the AI's reason in
+`aiwhy`, so it shows up under Changed with one line saying what it did and a
+button to put it back.
+
+## To-do list
+
+The To-do tab is not a grid of cards. `drawTodo()` renders a working list: a
+box at the top to add one, a circle to tick (`done` is a timestamp, not a
+deletion), pinned first and then oldest first, and the finished ones folded
+away with one button to move them to the archive. A to-do made of tick lines
+shows those lines under it and ticking one rewrites that line of the note. A
+to-do the AI pulled out of another note carries `from` and says so.
+
+## Combining notes
+
+Hold a note → **Combine with…**. Candidates that share words come first,
+marked *looks related*; there is a box to search the rest. The older note keeps
+its place, the newer words go on the end, the note that went in goes to the
+trash, and Undo puts them back as two. A draft goes in under a line saying it
+was continued from a draft. The AI's own combine suggestion runs through the
+same `applyProp` code.
 
 ## Settings layout
 

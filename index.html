@@ -108,7 +108,7 @@
   .tag{font-size:12px;font-weight:500;color:var(--soft);background:var(--tile);border:1px solid var(--line);
     border-radius:7px;padding:1px 7px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
   .ndate{margin-top:8px;font-size:12px;color:var(--soft);font-variant-numeric:tabular-nums;}
-  .sortrow{display:flex;justify-content:flex-end;margin:12px 2px 0;}
+  .sortrow{display:flex;justify-content:flex-end;margin:4px 2px -6px;}
   .sortbtn{border:none;background:none;padding:9px 6px;margin-left:-6px;font-size:13.5px;font-weight:500;color:var(--soft);cursor:pointer;}
   .sortbtn b{font-weight:600;color:var(--ink);}
   .empty{margin:46px 12px 0;text-align:center;color:var(--soft);font-size:15.5px;line-height:1.5;}
@@ -402,9 +402,10 @@
   .btype:first-child{border-top:0;}
   .btype h4{margin:0 0 7px;font-size:16px;font-weight:600;display:flex;align-items:center;gap:8px;}
   .btype textarea{width:100%;min-height:52px;resize:vertical;font-size:14.5px;}
-  .bex{margin:9px 0 0;}
-  .bex .lab{margin:0 0 5px;}
-  .bexrow{display:flex;gap:9px;align-items:flex-start;padding:6px 0;}
+  .bex{margin:10px 0 0;padding-left:11px;border-left:2px solid var(--hair);}
+  .bex .lab{margin:0 0 4px;font-size:11.5px;font-weight:600;letter-spacing:.03em;
+    text-transform:uppercase;color:var(--faint);}
+  .bexrow{display:flex;gap:9px;align-items:flex-start;padding:5px 0;}
   .bexrow p{flex:1;margin:0;font-size:13.5px;line-height:1.4;color:var(--soft);
     display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;}
   .bexrow button{flex:none;border:1px solid var(--line);background:var(--surface);border-radius:9px;
@@ -601,6 +602,7 @@
     <button class="btn" id="brief-see">See exactly what would be sent</button>
     <button class="btn" id="brief-copy">Copy it</button>
   </div>
+  <p class="hint" id="brief-size" hidden></p>
   <pre id="brief-text" hidden></pre>
 </div>
 
@@ -792,6 +794,7 @@
     <div class="stack" style="margin-top:9px">
       <button class="btn primary" id="ai-sort">Sort the unsorted with AI</button>
       <button class="btn" id="ai-brief">What the AI will know about me</button>
+      <button class="btn" id="ai-did">What the AI has done</button>
     </div>
     <label class="dialrow" id="ai-auto-row" style="margin-top:14px"><input type="checkbox" id="ai-auto">
       <span><b>Read new notes on its own</b><small>A note no rule catches goes to the AI a few seconds later, with
@@ -830,7 +833,7 @@ const APP={
   title:   'Notes',               // shown in the header
   key:     'notes-v1',            // local storage key, unique per app
   dbPath:  'notes/main',          // Firebase branch, unique per app
-  build:   'Build 49 · 4 Dec 2026',
+  build:   'Build 50 · 4 Dec 2026',
   links:[                         // shown in settings
     {label:'Stored data',       url:'https://console.firebase.google.com/project/shopping-eb9b3/database/shopping-eb9b3-default-rtdb/data/~2Fnotes~2Fmain'},
     {label:'Firebase console',  url:'https://console.firebase.google.com/project/shopping-eb9b3/overview'},
@@ -1253,7 +1256,7 @@ function drawNotes(){
   if(!live.length&&!arch.length) h=h.replace(sortRowHTML(),'')+emptyNotesHTML(terms);
   else{
     if(pinned.length) h+=secHTML('Pinned')+(pinned.length===1?"<div class=\"cols\"><div class=\"col\">"+cardHTML(pinned[0])+"</div></div>":gridHTML(pinned));
-    if(rest.length) h+=(pinned.length?secHTML('Others'):'')+gridHTML(rest);
+    if(rest.length) h+=(pinned.length?secHTML('Everything else'):'')+gridHTML(rest);
     if(arch.length) h+=secHTML('Archived')+gridHTML(arch);
   }
   $('main').innerHTML=h;
@@ -2069,14 +2072,23 @@ $('ai-sort').addEventListener('click',()=>onButton('ai-sort','Reading your notes
 $('ai-dial').addEventListener('change',e=>{ if(e.target&&e.target.name==='aidial') setDial(e.target.value); });
 $('ai-auto').addEventListener('change',e=>setAuto(e.target.checked));
 $('menu-ai').addEventListener('click',()=>aiOne(cur));
+$('ai-did').addEventListener('click',()=>{ closeSheets(); setTimeout(()=>{ show('sheet-log'); $('log-q').value='ai'; drawLog(); $('sheet-log').scrollTop=0; },60); });
 $('menu-comb').addEventListener('click',()=>{ const id=cur; closeSheets(); setTimeout(()=>openCombine(id),60); });
 $('comb-q').addEventListener('input',drawCombine);
 $('ai-brief').addEventListener('click',()=>{ drawBrief(); $('brief-text').hidden=true;
   $('brief-see').textContent='See exactly what would be sent'; show('sheet-brief'); $('sheet-brief').scrollTop=0; });
+const briefSize=()=>{                              /* near enough: about four characters to a token */
+  const t=Math.round(buildBrief().length/4);
+  const per=(t+200)*AI_RATE.in/1e6+140*AI_RATE.out/1e6;
+  return 'About '+(t<1000?t:(t/1000).toFixed(1)+'k')+' tokens, so roughly '+
+    (per<0.01?'a third of a cent':'$'+per.toFixed(2))+' each time it reads a batch of notes — '+
+    'and the same page covers twenty notes at once.';
+};
 $('brief-see').addEventListener('click',()=>{
   const box=$('brief-text'); box.hidden=!box.hidden;
-  if(!box.hidden){ box.textContent=buildBrief(); $('brief-see').textContent='Hide it'; box.scrollIntoView({block:'nearest'}); }
-  else $('brief-see').textContent='See exactly what would be sent';
+  if(!box.hidden){ box.textContent=buildBrief(); $('brief-size').textContent=briefSize(); $('brief-size').hidden=false;
+    $('brief-see').textContent='Hide it'; box.scrollIntoView({block:'nearest'}); }
+  else { $('brief-size').hidden=true; $('brief-see').textContent='See exactly what would be sent'; }
 });
 $('brief-copy').addEventListener('click',async()=>{
   try{ await navigator.clipboard.writeText(buildBrief()); flash('Copied.'); }

@@ -43,12 +43,12 @@ Eli is away ~30 hours with no phone. Every finished task gets a commit and a pus
 
 ### Looks and the to-do list
 - [x] 11. To-do list screen worth using: tick off, group, reorder, what's done, what's next
-- [ ] 12. Visual pass over the whole app — keeps its own identity, just much better made
+- [x] 12. Visual pass over the whole app — keeps its own identity, just much better made
 - [x] 13. Empty states, dark mode, 384px phone width checked throughout
 
 ### Keeping it honest
 - [ ] 14. Tests for everything new, and the whole suite green at the end
-- [ ] 15. Clean and organize the code; update `README.md`, `OVERNIGHT.md`, `SUMMARY.md`
+- [x] 15. Clean and organize the code; update `README.md`, `OVERNIGHT.md`, `SUMMARY.md`
 - [ ] 16. Short organized summary for him in the chat, as he asked
 
 ## Waiting on him (not mine to finish)
