@@ -44,5 +44,6 @@ Firebase, Google Fonts, the speech recogniser and the GitHub API, so nothing lea
 | brief.js | what the AI will know about him: his words, his own notes as examples, swapping one, seeing exactly what would be sent |
 | todo.js | the To-do tab as a list: adding, ticking, undo, the count, clearing done, tick lines, pinned first |
 | combine.js | combining by hand and by the AI's suggestion, with undo and the draft line |
+| airehearse.js | a rehearsal at his size: thirteen types, a hundred and twenty notes, thirty unsorted going out in two requests |
 | ailearn.js | a correction becoming the example it learns from, and the line that says what it did while he was away |
 | aisafe.js | what happens when the answer is empty, truncated, prose, enormous, numbered at notes that were never sent, or trying to eat a note |
