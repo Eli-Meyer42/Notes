@@ -346,6 +346,17 @@
   .chgrow button{border:1px solid var(--line);background:var(--surface);border-radius:9px;padding:7px 12px;
     font-size:13px;font-family:inherit;color:var(--soft);cursor:pointer;flex:none;}
   .chgrow button.on{border-color:var(--accent);color:var(--accent);font-weight:600;}
+  .dialrow{display:flex;gap:10px;align-items:flex-start;padding:10px 11px;border:1px solid var(--line);
+    border-radius:12px;margin-bottom:7px;background:var(--surface);cursor:pointer;}
+  .dialrow.on{border-color:var(--ink);background:var(--tile);}
+  .dialrow input{margin:2px 0 0;flex:none;accent-color:var(--ink);}
+  .dialrow span{display:block;}
+  .dialrow b{display:block;font-size:14.5px;font-weight:600;}
+  .dialrow small{display:block;margin-top:2px;font-size:12.5px;line-height:1.35;color:var(--soft);}
+  .prop.ai{border-left:3px solid var(--acc);padding-left:11px;}
+  .aitag{display:inline-block;margin-bottom:5px;font-size:11px;font-weight:600;letter-spacing:.04em;
+    text-transform:uppercase;color:var(--acc);}
+  .chgwhy{margin:0;font-size:13px;line-height:1.4;color:var(--soft);}
   #brief-list{margin-top:14px;}
   .btype{border-top:1px solid var(--hair);padding:13px 0;}
   .btype:first-child{border-top:0;}
@@ -517,6 +528,7 @@
     <button class="btn" id="menu-open">Open</button>
     <button class="btn" id="menu-file">File as…</button>
     <div class="chips" id="menu-types" hidden></div>
+    <button class="btn" id="menu-ai" hidden>Ask the AI about this note</button>
     <button class="btn" id="menu-ask">Needs a decision</button>
     <button class="btn" id="note-pin">Pin</button>
     <button class="btn" id="note-arch">Archive</button>
@@ -728,8 +740,14 @@
       <button class="btn primary" id="ai-save">Save</button>
     </div>
     <div class="stack" style="margin-top:9px">
-      <button class="btn" id="ai-test">Test the key</button>
+      <button class="btn primary" id="ai-sort">Sort the unsorted with AI</button>
       <button class="btn" id="ai-brief">What the AI will know about me</button>
+    </div>
+    <div class="lab" style="margin-top:14px">How much it decides on its own</div>
+    <div id="ai-dial"></div>
+    <p class="hint" id="ai-meter" style="margin-top:4px">Nothing spent yet this month.</p>
+    <div class="stack" style="margin-top:12px">
+      <button class="btn" id="ai-test">Test the key</button>
       <button class="btn" id="ai-clear">Remove the key from this phone</button>
     </div>
     <p class="hint" style="margin-top:9px">The key stays on this phone only, shared with the Shopping app here: paste it once and both
@@ -759,7 +777,7 @@ const APP={
   title:   'Notes',               // shown in the header
   key:     'notes-v1',            // local storage key, unique per app
   dbPath:  'notes/main',          // Firebase branch, unique per app
-  build:   'Build 44 · 4 Dec 2026',
+  build:   'Build 45 · 4 Dec 2026',
   links:[                         // shown in settings
     {label:'Stored data',       url:'https://console.firebase.google.com/project/shopping-eb9b3/database/shopping-eb9b3-default-rtdb/data/~2Fnotes~2Fmain'},
     {label:'Firebase console',  url:'https://console.firebase.google.com/project/shopping-eb9b3/overview'},
@@ -1057,6 +1075,7 @@ function draw(){
   if(openId==='sheet-labels') drawLabels();
   if(openId==='sheet-orig') fillOrig();
   if(openId==='sheet-props') fillProps();
+  if(openId==='sheet-set') aiPaint();            /* the AI panel counts unsorted notes, so it goes stale otherwise */
   logView();
 }
 function drawChrome(){
@@ -1456,7 +1475,9 @@ $('menu-file').addEventListener('click',()=>{
 function fileFromMenu(id){
   const n=noteById(cur); if(!n) return;
   const was={type:n.type,by:n.typeBy,rule:n.rule,ask:n.ask};
+  const wasRule=(n.typeBy==='rule'&&n.type!==id)?n.rule:'';
   n.type=id&&typeById(id)?id:''; n.typeBy=id?'hand':''; n.rule=''; clearAsk(n); n.updated=Date.now();
+  aiRetire(n,wasRule);
   log('note-type','"'+clip(n.text,40)+'" → '+typeName(n)+' (from the menu)');
   save(); closeSheets(); draw();
   flash('Filed as '+typeName(n)+'.','Undo',()=>{ n.type=was.type; n.typeBy=was.by; n.rule=was.rule; n.ask=was.ask; n.updated=Date.now(); save(); draw(); });
@@ -1537,6 +1558,7 @@ function openNote(id){
 function whyText(n){
   if(!typeOf(n)) return n.typeBy==='hand'?'Set to Unsorted by hand.':'No rule matched this note.';
   if(n.typeBy==='hand') return 'Filed by hand.';
+  if(n.typeBy==='ai') return 'Filed by the AI'+(n.from?', pulled out of another note':'')+'.';
   const rs=liveRules(), i=rs.findIndex(r=>r.id===n.rule);
   return i<0?'Filed by a rule that has since been deleted.':'Filed by rule '+(i+1)+': '+ruleText(rs[i])+'.';
 }
@@ -1563,12 +1585,17 @@ function fillNote(first){
   const chgBox=$('note-chg-grp');
   chgBox.hidden=!n.was;
   if(n.was){
-    const kept=n.chg||[], r=ruleOf(n);
-    const offered=CHANGES.filter(c=>kept.includes(c.id)||rewriteWith(n.was,kept.concat([c.id]),r,n.chgCut)!==n.text);
-    $('note-chg-val').textContent=kept.length?plural(kept.length,'change','changes')+' kept':'back to yours';
     $('note-chg-was').textContent=n.was;
-    $('note-chg-list').innerHTML=offered.map(c=>'<div class="chgrow"><span>'+esc(c.name)+'</span>'+
-      '<button data-act="chg" data-id="'+c.id+'" class="'+(kept.includes(c.id)?'on':'')+'">'+(kept.includes(c.id)?'Kept':'Undone')+'</button></div>').join('');
+    if(n.aiwhy){
+      $('note-chg-val').textContent='the AI tidied it';
+      $('note-chg-list').innerHTML='<p class="chgwhy">'+esc(n.aiwhy)+'</p>';
+    }else{
+      const kept=n.chg||[], r=ruleOf(n);
+      const offered=CHANGES.filter(c=>kept.includes(c.id)||rewriteWith(n.was,kept.concat([c.id]),r,n.chgCut)!==n.text);
+      $('note-chg-val').textContent=kept.length?plural(kept.length,'change','changes')+' kept':'back to yours';
+      $('note-chg-list').innerHTML=offered.map(c=>'<div class="chgrow"><span>'+esc(c.name)+'</span>'+
+        '<button data-act="chg" data-id="'+c.id+'" class="'+(kept.includes(c.id)?'on':'')+'">'+(kept.includes(c.id)?'Kept':'Undone')+'</button></div>').join('');
+    }
   }
   $('note-type-val').textContent=typeName(n); { const ls=liveLabels().filter(l=>n.labels.includes(l.id)).map(l=>l.name); $('note-label-val').textContent=ls.length?ls.join(', '):'none'; }
   $('note-labels').innerHTML=liveLabels().map(l=>pickHTML('note-label',l.id,l.name,n.labels.includes(l.id),'lbl')).join('')+
@@ -1588,8 +1615,8 @@ function commitNoteText(){
   const v=$('note-text').value;
   if(v===curOpenText||!v.trim()) return false;
   const was=typeName(n), len=n.text.length;
-  if(n.was&&v!==rewriteWith(n.was,n.chg||[],ruleOf(n),n.chgCut)){     /* he has written over it: it is his now */
-    n.was=''; n.chg=[]; n.chgCut='';
+  if(n.was&&v!==(n.aiwhy?n.text:rewriteWith(n.was,n.chg||[],ruleOf(n),n.chgCut))){     /* he has written over it: it is his now */
+    n.was=''; n.chg=[]; n.chgCut=''; n.aiwhy='';
   }
   n.text=v; curOpenText=v; n.updated=Date.now();
   if(!typeOf(n)&&n.typeBy!=='hand') fileByRule(n,classify(v));
@@ -1619,7 +1646,7 @@ function settleChanges(keepAll){              /* stop asking about this one */
   commitNoteText();
   (n.chg||[]).forEach(id=>tallyChange(id,keepAll));
   if(!keepAll){ n.text=n.was.trim(); n.chg=[]; }
-  n.was=''; n.chgCut=''; n.updated=Date.now();
+  n.was=''; n.chgCut=''; n.aiwhy=''; n.updated=Date.now();
   $('note-text').value=n.text; curOpenText=n.text;
   log('note-rewrite',keepAll?'kept the changes':'back to what he wrote');
   save(); fillNote(false); draw();
@@ -1632,7 +1659,7 @@ function settleAll(keepAll){            /* the whole Changed pile in one go, wit
   const now=Date.now();
   list.forEach(n=>{ (n.chg||[]).forEach(id=>tallyChange(id,keepAll));
     if(!keepAll){ n.text=n.was.trim(); n.chg=[]; }
-    n.was=''; n.chgCut=''; n.updated=now; });
+    n.was=''; n.chgCut=''; n.aiwhy=''; n.updated=now; });
   log('note-rewrite',(keepAll?'kept':'put back')+' '+list.length+' at once');
   save(); draw();
   flash(keepAll?plural(list.length,'note kept','notes kept')+'.':plural(list.length,'note','notes')+' back to what you wrote.','Undo',()=>{
@@ -1648,7 +1675,9 @@ function setNoteType(id){
   const n=noteById(cur); if(!n||n.trashed) return;
   commitNoteText();
   if((typeOf(n)?n.type:'')===id) return;
+  const wasRule=(n.typeBy==='rule'&&n.type!==id)?n.rule:'';
   n.type=id; n.typeBy='hand'; n.rule=''; clearAsk(n); n.updated=Date.now();   /* filing it by hand is the decision */
+  aiRetire(n,wasRule);
   save(); fillNote(false); log('note-type','by hand: '+(id&&typeById(id)?typeById(id).name:'Unsorted'));
 }
 function toggleNoteLabel(id){
@@ -1712,6 +1741,7 @@ function openMenu(id){
   $('menu-what').textContent=clip(n.text.replace(/\s+/g,' '),120);
   $('menu-cont').hidden=!isDraft(n); $('menu-open').textContent=isDraft(n)?'Open as a note':'Open';
   $('menu-ask').textContent=n.ask?'Decided':'Needs a decision';
+  $('menu-ai').hidden=!aiKey;
   $('menu-share').hidden=!navigator.share;
   $('menu-types').hidden=true; $('menu-file').textContent='File as…';
   show('sheet-menu');
@@ -1839,6 +1869,17 @@ function briefSwap(key){
   t.ex=cur.map(id=>id===nid?next:id); t.u=Date.now(); save(); drawBrief();
   log('ai-brief','swapped an example for '+t.name);
 }
+$('ai-sort').addEventListener('click',()=>onButton('ai-sort','Reading your notes…',async()=>{
+  if(!aiKey) return 'No key saved';
+  const pool=unsortedPool();
+  if(!pool.length) return 'Nothing unsorted';
+  try{ const r=await aiRun(pool,'the unsorted pile');
+    if(r.asked){ openProps(); return ''; }
+    return aiLast||'Nothing to change';
+  }catch(e){ log('ERROR','ai sort: '+(e&&e.message)); return 'Not done: '+aiFriendly(e); }
+}));
+$('ai-dial').addEventListener('change',e=>{ if(e.target&&e.target.name==='aidial') setDial(e.target.value); });
+$('menu-ai').addEventListener('click',()=>aiOne(cur));
 $('ai-brief').addEventListener('click',()=>{ drawBrief(); $('brief-text').hidden=true;
   $('brief-see').textContent='See exactly what would be sent'; show('sheet-brief'); $('sheet-brief').scrollTop=0; });
 $('brief-see').addEventListener('click',()=>{
@@ -2291,7 +2332,7 @@ async function shareSend(manual){
     return true;
   }catch(e){ log('share','SEND FAILED: '+(e&&e.message)); sharePaint('Not sent: '+(e&&e.message||'no connection')+'.'); if(manual) flash('Not sent: '+(e&&e.message||'no connection')+'.'); return false; }
 }
-const pendingProps=()=>(props&&Array.isArray(props.items))?props.items.filter(i=>i&&i.id&&i.kind&&!data.decided[i.id]):[];
+const pendingProps=()=>aiPending().concat((props&&Array.isArray(props.items))?props.items.filter(i=>i&&i.id&&i.kind&&!data.decided[i.id]):[]);
 async function propsCheck(manual){
   if(!ghTok){ if(manual) flash('This needs the GitHub token. Paste one under History and backups.'); return; }
   try{
@@ -2313,7 +2354,7 @@ function propWarn(it){
   if(it.seen&&ids.some(id=>it.seen[id]&&noteById(id).updated>it.seen[id])) return 'A note here has changed since Claude read it. Check the preview before saying yes.';
   return '';
 }
-const propBlocked=it=>propIds(it).some(id=>!noteById(id))||(it.kind==='combine'&&propIds(it).length<2)||((it.kind==='combine'||it.kind==='edit')&&!String(it.text||'').trim());
+const propBlocked=it=>propIds(it).some(id=>!noteById(id))||(it.kind==='combine'&&propIds(it).length<2)||(it.kind==='todo'&&!(it.todos||[]).length)||((it.kind==='combine'||it.kind==='edit')&&!String(it.text||'').trim());
 /* One line saying what a suggestion does, in plain words: "File as [Quote]", "Combine 3 notes into one". */
 function typeChip(name){
   const t=liveTypes().find(x=>lc(x.name)===lc(name));
@@ -2334,6 +2375,7 @@ function propAction(it,count){
   if(it.kind==='combine') return 'Combine '+propIds(it).length+' notes into one'+tail([file].concat(x));
   if(it.kind==='trash') return 'Move to the trash';
   if(it.kind==='split') return 'Split into '+(it.parts||[]).length+' notes'+tail([file]);
+  if(it.kind==='todo') return 'Add '+plural((it.todos||[]).length,'to-do','to-dos')+' from this note';
   if(it.kind==='rule') return 'Add a rule';
   if(it.kind==='type') return 'Add a type';
   if(it.kind==='label') return it.remove?'Delete the label “'+(it.name||'')+'”':it.rename?'Rename a label':'Add a label';
@@ -2372,13 +2414,14 @@ function propCardHTML(g){
   else if(it.kind==='combine') b=pnote(it.text||'')+'<details><summary>The '+propIds(it).length+' notes it comes from</summary>'+propIds(it).map(noteBox).join('')+'<p class="pfine">The first becomes the combined note. The others move to the trash.</p></details>';
   else if(it.kind==='split') b=noteBox(it.note)+'<p class="pfine">becomes</p>'+(it.parts||[]).map((t,i)=>pnote(t)+(Array.isArray(it.partTypes)&&it.partTypes[i]!==undefined?'<p class="pfine">→ '+esc(it.partTypes[i]||'Unsorted')+'</p>':'')).join('');
   else if(it.kind==='rule') b='<div class="pnote">If a note '+esc(ruleText({cond:it.cond,words:it.words||[]}))+', file it as '+typeChip(it.type||'?')+(it.label?' and label it '+esc(it.label):'')+(it.pin?' and pin it':'')+'.<br>It goes '+(it.first?'first':'last')+' in the list.</div>';
+  else if(it.kind==='todo') b=noteBox(it.note)+'<p class="pfine">and these go on the to-do list</p>'+(it.todos||[]).map(t=>pnote('☐ '+t)).join('');
   else if(it.kind==='type'||it.kind==='label') b='<div class="pnote">'+esc(it.name||'')+(it.rename?' → '+esc(it.rename):'')+'</div>';
   const yes=many?'<button class="btn primary" data-act="grp-yes" data-id="'+esc(g.items.map(x=>x.id).join(' '))+'">Yes to '+g.items.length+'</button>':(blocked?'':'<button class="btn primary" data-act="prop-yes" data-id="'+esc(it.id)+'">Yes</button>');
   const no=many?'<button class="btn" data-act="grp-no" data-id="'+esc(g.items.map(x=>x.id).join(' '))+'">No to all</button>':'<button class="btn" data-act="prop-no" data-id="'+esc(it.id)+'">'+(blocked?'Dismiss':'No')+'</button>';
-  return '<div class="prop"><h4>'+propAction(it,g.items.length)+'</h4>'+(it.why&&!many?'<p class="pwhy">'+esc(it.why)+'</p>':'')+b+(warn?'<p class="pwarn">'+esc(warn)+'</p>':'')+'<div class="pbtn">'+yes+no+'</div></div>';
+  return '<div class="prop'+(it.src==='ai'?' ai':'')+'">'+(it.src==='ai'?'<span class="aitag">the AI</span>':'')+'<h4>'+propAction(it,g.items.length)+'</h4>'+(it.why&&!many?'<p class="pwhy">'+esc(it.why)+'</p>':'')+b+(warn?'<p class="pwarn">'+esc(warn)+'</p>':'')+'<div class="pbtn">'+yes+no+'</div></div>';
 }
 function applyFiling(n,it,now){
-  if(it.type){ n.type=addType(String(it.type)).id; n.typeBy='hand'; n.rule=''; clearAsk(n); }
+  if(it.type){ n.type=addType(String(it.type)).id; n.typeBy=it.src==='ai'?'ai':'hand'; n.rule=''; clearAsk(n); }
   if(it.ask===true){ n.ask=true; if(it.why) n.askWhy=String(it.why).slice(0,200); } else if(it.ask===false) clearAsk(n);
   if(Array.isArray(it.labels)) it.labels.forEach(name=>{ const id=addLabel(String(name)).id; if(!n.labels.includes(id)) n.labels.push(id); });
   if(Array.isArray(it.unlabels)) it.unlabels.forEach(name=>{ const l=liveLabels().find(x=>lc(x.name)===lc(String(name))); if(l) n.labels=n.labels.filter(x=>x!==l.id); });
@@ -2404,6 +2447,13 @@ function applyProp(it){
       if(pt===''){ m.type=''; m.typeBy='hand'; m.rule=''; m.labels=[]; } else if(pt){ m.type=addType(String(pt)).id; m.typeBy='hand'; m.rule=''; }
       data.notes.push(m); });
   }
+  else if(it.kind==='todo'){
+    const n=noteById(it.note), t=addType('To-do').id;
+    (it.todos||[]).map(String).filter(x=>x.trim()).forEach((text,i)=>{
+      data.notes.push({id:uid('n'),text:text.trim(),type:t,typeBy:'ai',rule:'',labels:n?n.labels.slice():[],pinned:false,
+        archived:false,trashed:false,ask:false,askWhy:'',was:'',chg:[],chgCut:'',aiwhy:'',from:n?n.id:'',
+        created:now+i,updated:now,src:n?n.src:'typed'}); });
+  }
   else if(it.kind==='type'){ addType(String(it.name||'').trim()||'Type'); }
   else if(it.kind==='label'){
     const want=String(it.name||'').trim(), have=liveLabels().find(l=>lc(l.name)===lc(want));
@@ -2426,9 +2476,10 @@ function decideProp(id,yes,quiet){
   const it=pendingProps().find(x=>x.id===id); if(!it) return;
   if(yes){
     if(propBlocked(it)) return;
-    try{ applyProp(it); }catch(e){ log('ERROR','suggestion '+id+': '+(e&&e.message)); flash('That one couldn’t be applied.'); return; }
+    try{ if(it.src==='ai') aiApply(it); else applyProp(it); }catch(e){ log('ERROR','suggestion '+id+': '+(e&&e.message)); flash('That one couldn’t be applied.'); return; }
   }
   data.decided[id]=yes?'y':'n'; propsChanged=true;
+  if(it.src==='ai'){ aiPropsSave(); if(yes) aiLearn(); else aiNo(it); }
   log('suggestion',(yes?'YES ':'no  ')+it.kind+' · '+(it.title||'')+' · '+id);
   save(); if(!quiet) fillProps();
 }
@@ -2822,30 +2873,20 @@ setInterval(()=>{ if(!document.hidden&&ghTok&&unsentCount()>=15) sendLog(false,f
    and work without it. */
 const AI_KEY='shop-ai-1', AI_MODEL='claude-haiku-5-5';
 let aiKey='', aiMeta={ok:0,err:''};
-async function aiLoad(){ try{ aiKey=(await STORE.get(AI_KEY))||''; }catch(e){} aiPaint(); }
+async function aiLoad(){
+  try{ aiKey=(await STORE.get(AI_KEY))||''; }catch(e){}
+  aiDialLoad(); aiPropsLoad(); aiMeterLoad(); aiPaint();
+}
 function aiPaint(){
   if(!$('ai-state')) return;
   $('ai-val').textContent=aiKey?(aiMeta.err?'problem':'key saved'):'off';
-  $('ai-state').textContent=!aiKey?'No key saved. Nothing in the app uses AI yet.'
+  $('ai-state').textContent=!aiKey?'No key saved. Without one the rules do all the filing, as they do now.'
+    :aiBusy?'Reading your notes…'
     :aiMeta.err?'Key saved, but the last test failed: '+aiMeta.err
-    :aiMeta.ok?'Key saved and working (tested '+new Date(aiMeta.ok).toLocaleString([], {hour:'numeric',minute:'2-digit',day:'numeric',month:'short'})+'). Nothing in the app uses AI yet.'
+    :aiLast?aiLast+'.'
+    :aiMeta.ok?'Key saved and working. Set to “'+aiDialWord().toLowerCase()+'”.'
     :'Key saved, ending …'+aiKey.slice(-4)+'. Tap “Test the key” to check it works.';
-}
-async function askAI(prompt,maxTokens){
-  if(!aiKey) throw new Error('no key saved');
-  const r=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',
-    headers:{'content-type':'application/json','x-api-key':aiKey,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},
-    body:JSON.stringify({model:AI_MODEL,max_tokens:maxTokens||200,messages:[{role:'user',content:prompt}]})});
-  let j=null; try{ j=await r.json(); }catch(e){}
-  if(!r.ok){
-    const m=(j&&j.error&&j.error.message)||'';
-    throw new Error(r.status===401?'Anthropic refused the key (wrong, or deleted)'
-      :/credit balance/i.test(m)?'the account has no credit — add some in the Anthropic console'
-      :r.status===404?'the model “'+AI_MODEL+'” isn’t available to this key'
-      :r.status===429?'too many requests, or the spending limit is reached'
-      :'Anthropic answered '+r.status+(m?': '+m.slice(0,120):''));
-  }
-  return ((j&&j.content)||[]).map(c=>c.text||'').join('').trim();
+  drawAIBits();
 }
 $('ai-save').addEventListener('click',async()=>{
   const k=$('ai-key').value.trim(); $('ai-key').value='';
@@ -2871,6 +2912,274 @@ $('ai-test').addEventListener('click',async()=>{
   setTimeout(()=>{ b.textContent='Test the key'; },2500);
 });
 
+
+/* ---------- the AI ----------
+   One request carries the brief — his types in his own words, his own notes as
+   examples — plus a batch of notes, and comes back with one decision per note.
+   Each decision becomes a suggestion in the same review sheet Claude's
+   suggestions land in, so there is one place to say yes and one place to undo.
+   Rules run first and for free; the AI only ever sees what they could not file. */
+const AIPROPS_KEY=APP.key+'-aiprops', AIMETER_KEY=APP.key+'-aimeter', AIDIAL_KEY=APP.key+'-aidial';
+const DIALS=[
+  ['ask',   'Ask me about everything',      'Nothing changes until you say yes.'],
+  ['unsure','Ask me only when it is unsure','Filing and tidying happen on their own. Splitting, combining and the trash still ask.'],
+  ['auto',  'Just do it, show me after',    'Everything happens on its own. The Changed tab keeps a way back.']
+];
+const AI_RATE={in:1,out:5,cache:0.1};                  /* dollars per million tokens, Haiku */
+const AI_BATCH=20;                                      /* notes per request */
+let aiDial='ask', aiProps=[], aiMeter={cin:0,cout:0,ccache:0,calls:0,notes:0,month:''};
+let aiBusy=false, aiLast='';
+
+const aiMonth=()=>new Date().toISOString().slice(0,7);
+function aiMeterLoad(){
+  try{ const m=JSON.parse(localStorage.getItem(AIMETER_KEY)||'null'); if(m&&typeof m==='object') aiMeter=Object.assign(aiMeter,m); }catch(e){}
+  if(aiMeter.month!==aiMonth()) aiMeter={cin:0,cout:0,ccache:0,calls:0,notes:0,month:aiMonth()};
+}
+function aiMeterSave(){ try{ localStorage.setItem(AIMETER_KEY,JSON.stringify(aiMeter)); }catch(e){} }
+const aiCost=m=>(m.cin*AI_RATE.in+m.cout*AI_RATE.out+m.ccache*AI_RATE.cache)/1e6;
+const aiMoney=d=>d<0.01?'under a cent':'$'+(d<1?d.toFixed(2):d.toFixed(2));
+function aiDialLoad(){ try{ const d=localStorage.getItem(AIDIAL_KEY); if(DIALS.some(x=>x[0]===d)) aiDial=d; }catch(e){} }
+function aiPropsLoad(){ try{ const a=JSON.parse(localStorage.getItem(AIPROPS_KEY)||'[]'); if(Array.isArray(a)) aiProps=a.filter(x=>x&&x.id&&x.kind); }catch(e){} }
+function aiPropsSave(){ try{ localStorage.setItem(AIPROPS_KEY,JSON.stringify(aiProps.slice(-200))); }catch(e){} }
+
+/* Notes this one might belong with, worked out on the phone for nothing, so the
+   request carries three candidates instead of every note he has. */
+function nearNotes(note,k){
+  const words=t=>{ const seen={}; return lc(t).split(/[^\p{L}\p{N}']+/u).filter(w=>w.length>3&&!STOPWORDS.includes(w)&&!seen[w]&&(seen[w]=1)); };
+  const a=words(note.text); if(a.length<2) return [];
+  return data.notes.filter(n=>n!==note&&!n.trashed&&n.text.trim().length>8)
+    .map(n=>{ const b=words(n.text), hit=a.filter(w=>b.includes(w)).length;
+      return {n:n,score:hit?hit/Math.sqrt(Math.min(a.length,b.length)||1):0,hit:hit}; })
+    .filter(x=>x.hit>=2&&x.score>=0.5).sort((x,y)=>y.score-x.score).slice(0,k||3).map(x=>x.n);
+}
+
+const AI_SYSTEM=
+'You file notes for one person. You are given, in their own words, the kinds of note they keep, with examples of their own notes. Then some new notes of theirs.\n'+
+'For each note, say what should happen to it. Answer with JSON only, no other words: {"d":[{...},{...}]}\n'+
+'Fields for each note. Only n and why are required; leave out anything that does not apply.\n'+
+'  n: the number of the note\n'+
+'  type: the exact name of one of their types. A name of your own only if nothing of theirs fits at all.\n'+
+'  labels: labels to add, by name, from the ones they use.\n'+
+'  tidy: the note rewritten, and only if the words need it: dictation mishearings, punctuation, capitals, a stray "um". Never change what they said, never change their voice, never add anything they did not say, never shorten it. Leave this out when the note reads fine.\n'+
+'  split: ["...","..."] when the note is really two or more separate notes.\n'+
+'  combine: the id in brackets of one candidate note this one belongs with, when they are plainly about the same thing.\n'+
+'  todos: ["..."] for anything in the note that is a thing they have to do, when the note itself is not already a to-do.\n'+
+'  ask: true when you cannot tell. Then why says what you would need to know.\n'+
+'  why: one short plain sentence. Always.\n'+
+'Leaving a note alone is better than guessing. Their examples are what their types mean. Do not moralise, do not flatter, do not comment on the content.';
+
+function aiNotesBlock(batch){
+  return batch.map((n,i)=>{
+    const near=nearNotes(n,3);
+    return 'Note '+(i+1)+(n.src==='voice'?' (dictated)':'')+':\n'+n.text.slice(0,1200)+
+      (near.length?'\n  could belong with: '+near.map(m=>'['+m.id+'] '+clip(m.text,90)).join(' | '):'');
+  }).join('\n\n');
+}
+
+/* The one place a request goes out. Everything else here hands it a batch. */
+async function aiCall(system,blocks,maxTokens){
+  if(!aiKey) throw new Error('no key saved');
+  const body={model:AI_MODEL,max_tokens:maxTokens||1200,
+    messages:[{role:'user',content:blocks.map(b=>b.cache?{type:'text',text:b.text,cache_control:{type:'ephemeral'}}:{type:'text',text:b.text})}]};
+  if(system) body.system=[{type:'text',text:system,cache_control:{type:'ephemeral'}}];
+  const r=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',
+    headers:{'content-type':'application/json','x-api-key':aiKey,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},
+    body:JSON.stringify(body)});
+  let j=null; try{ j=await r.json(); }catch(e){}
+  if(!r.ok){
+    const m=(j&&j.error&&j.error.message)||'';
+    throw new Error(r.status===401?'Anthropic refused the key (wrong, or deleted)'
+      :/credit balance/i.test(m)?'the account has no credit — add some in the Anthropic console'
+      :r.status===404?'the model “'+AI_MODEL+'” isn’t available to this key'
+      :r.status===429?'too many requests, or the spending limit is reached'
+      :'Anthropic answered '+r.status+(m?': '+m.slice(0,120):''));
+  }
+  const u=(j&&j.usage)||{};
+  aiMeterLoad();
+  aiMeter.calls++; aiMeter.cin+=(+u.input_tokens||0)+(+u.cache_creation_input_tokens||0);
+  aiMeter.cout+=(+u.output_tokens||0); aiMeter.ccache+=(+u.cache_read_input_tokens||0);
+  aiMeterSave();
+  return ((j&&j.content)||[]).map(c=>c.text||'').join('').trim();
+}
+async function askAI(prompt,maxTokens){ return aiCall('',[{text:String(prompt)}],maxTokens); }
+
+function aiParse(answer){
+  let t=String(answer).replace(/^```(?:json)?\s*/i,'').replace(/```\s*$/,'').trim();
+  const a=t.indexOf('{'), b=t.lastIndexOf('}');
+  if(a<0||b<a) throw new Error('the answer was not in the shape the app asked for');
+  let j; try{ j=JSON.parse(t.slice(a,b+1)); }catch(e){ throw new Error('the answer was not in the shape the app asked for'); }
+  const d=j&&(Array.isArray(j.d)?j.d:Array.isArray(j.decisions)?j.decisions:Array.isArray(j)?j:null);
+  if(!d) throw new Error('the answer had no decisions in it');
+  return d.filter(x=>x&&typeof x==='object');
+}
+
+const aiId=()=>'ai-'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+const aiTypeName=v=>{ const s=String(v||'').trim().slice(0,40); if(!s) return ''; const t=liveTypes().find(x=>lc(x.name)===lc(s)); return t?t.name:s; };
+const aiLabelNames=v=>arr(v).map(x=>String(x).trim().slice(0,40)).filter(Boolean)
+  .filter(name=>liveLabels().some(l=>lc(l.name)===lc(name))||name.length<=24).slice(0,4);
+
+/* One decision becomes one or more suggestions, in the shape the review sheet
+   already understands. Nothing here touches a note. */
+function aiItems(d,n){
+  const out=[], why=String(d.why||'').replace(/\s+/g,' ').trim().slice(0,200);
+  const type=aiTypeName(d.type), labels=aiLabelNames(d.labels);
+  if(d.ask===true){ out.push({id:aiId(),src:'ai',kind:'file',note:n.id,ask:true,why:why||'It is not clear where this one goes.'}); return out; }
+  const parts=arr(d.split).map(x=>String(x).trim()).filter(x=>x.length>2);
+  const target=d.combine?noteById(String(d.combine).replace(/[\[\]]/g,'').trim()):null;
+  if(parts.length>1){
+    out.push({id:aiId(),src:'ai',kind:'split',note:n.id,parts:parts,type:type||undefined,labels:labels.length?labels:undefined,why:why});
+  }else if(target&&target.id!==n.id&&!target.trashed){
+    const lead=isDraft(n)?'Continued from a draft:':'';
+    out.push({id:aiId(),src:'ai',kind:'combine',sources:[target.id,n.id],
+      text:(target.text.trim()+'\n\n'+(lead?lead+'\n':'')+n.text.trim()).slice(0,8000),
+      type:type&&typeName(target)!==type?type:undefined,labels:labels.length?labels:undefined,why:why});
+  }else{
+    const tidy=String(d.tidy||'').trim();
+    const sane=tidy&&tidy!==n.text.trim()&&tidy.length>=Math.min(20,n.text.trim().length*0.6)&&tidy.length<=n.text.trim().length*1.6;
+    if(sane) out.push({id:aiId(),src:'ai',kind:'edit',note:n.id,text:tidy,type:type||undefined,labels:labels.length?labels:undefined,why:why});
+    else if(type||labels.length) out.push({id:aiId(),src:'ai',kind:'file',note:n.id,type:type||undefined,labels:labels.length?labels:undefined,ask:false,why:why});
+  }
+  const todos=arr(d.todos).map(x=>String(x).trim()).filter(x=>x.length>2).slice(0,6);
+  if(todos.length&&lc(type||typeName(n))!=='to-do') out.push({id:aiId(),src:'ai',kind:'todo',note:n.id,todos:todos,why:why});
+  return out;
+}
+
+const AI_ASKS={split:1,combine:1,trash:1,todo:0};
+const aiNeedsHim=it=>aiDial==='ask'||it.ask===true||(aiDial==='unsure'&&!!AI_ASKS[it.kind]);
+
+/* An AI suggestion that goes ahead on its own still leaves a way back: the text
+   it replaced is kept on the note, so the note shows up under Changed. */
+function aiApply(it){
+  const n=noteById(it.note)||noteById(propIds(it)[0]);
+  if(it.kind==='edit'&&n){ n.was=n.was||n.text; n.chg=[]; n.chgCut=''; n.aiwhy=it.why||'The AI tidied the wording.'; }
+  applyProp(it);
+  data.decided[it.id]='y';
+  log('ai','did '+it.kind+(n?' · '+clip(n.text,40):''));
+}
+
+async function aiRun(notes,label){
+  if(aiBusy) return {done:0,asked:0};
+  if(!aiKey) throw new Error('no key saved');
+  const list=notes.filter(n=>n&&!n.trashed&&n.text.trim());
+  if(!list.length) return {done:0,asked:0};
+  aiBusy=true; aiPaint();
+  let made=0, asked=0, seen=0;
+  try{
+    for(let i=0;i<list.length;i+=AI_BATCH){
+      const batch=list.slice(i,i+AI_BATCH);
+      const answer=await aiCall(AI_SYSTEM,[{text:buildBrief(),cache:true},{text:aiNotesBlock(batch)}],300+batch.length*220);
+      const dec=aiParse(answer);
+      seen+=batch.length;
+      dec.forEach(d=>{
+        const n=batch[(+d.n||0)-1]; if(!n) return;
+        aiItems(d,n).forEach(it=>{
+          made++;
+          if(aiNeedsHim(it)){ asked++; aiProps.push(it); }
+          else { try{ aiApply(it); }catch(e){ log('ERROR','ai apply '+it.kind+': '+(e&&e.message)); aiProps.push(it); asked++; } }
+        });
+      });
+      aiMeter.notes+=batch.length; aiMeterSave();
+    }
+    aiPropsSave(); aiLearn(); save();
+    aiLast=seen+' '+(seen===1?'note':'notes')+' read, '+made+' '+(made===1?'change':'changes')+(asked?', '+asked+' waiting on you':' applied');
+    log('ai',(label||'run')+': '+aiLast+' · '+aiTokenWord());
+  } finally { aiBusy=false; aiPaint(); draw(); }
+  return {done:made-asked,asked:asked};
+}
+
+/* Rules are AI decisions that got cheap. When the AI has filed three notes that
+   start with the same word to the same type, and he has not overruled any of
+   them, the app writes that rule itself and stops asking the AI about that shape.
+   Nothing here needs him; the rule shows up in the Rules list like any other. */
+function aiLearn(){
+  const live=data.notes.filter(n=>!n.trashed&&typeOf(n)&&(n.typeBy==='ai'||n.typeBy==='hand'));
+  const by={}, said=noRule();
+  live.forEach(n=>{ const w=firstWord(n.text);
+    if(w.length<3||STOPWORDS.includes(w)) return;
+    (by[w]=by[w]||[]).push(n); });
+  let added=0;
+  Object.keys(by).forEach(w=>{
+    const group=by[w], types={};
+    group.forEach(n=>{ types[n.type]=(types[n.type]||0)+1; });
+    const kinds=Object.keys(types); if(kinds.length!==1) return;        /* he files that word two ways: no rule */
+    const type=kinds[0];
+    if(group.length<3||!group.some(n=>n.typeBy==='ai')) return;
+    if(said.includes(w+'|'+type)) return;
+    if(data.rules.some(r=>!r.del&&(r.cond==='starts'||r.cond==='contains')&&(r.words||[]).some(x=>lc(x)===w))) return;
+    const t=typeById(type); if(!t) return;
+    data.rules.push({id:uid('r'),pos:nextPos(data.rules),del:false,cond:'starts',words:[w],type:type,label:'',pin:false,on:true,rw:[],u:Date.now(),born:'ai'});
+    added++;
+    log('rule-add','learned: notes starting with "'+w+'" go to '+t.name+' (the AI got it right '+group.length+' times)');
+  });
+  if(added) flash(plural(added,'rule','rules')+' learned. Those notes are free from now on.');
+  return added;
+}
+/* And the other way: a rule he overrules twice turns itself off. */
+function aiRetire(n,wasRule){
+  if(!wasRule) return;
+  const r=data.rules.find(x=>x.id===wasRule&&!x.del); if(!r||!r.on) return;
+  r.bad=(r.bad||0)+1; r.u=Date.now();
+  if(r.bad>=2){
+    r.on=false;
+    log('rule-off','rule for "'+(r.words||[]).join(', ')+'" turned itself off after two corrections');
+    flash('That rule kept getting it wrong, so it is off now.','Put it back',()=>{ r.on=true; r.bad=0; r.u=Date.now(); save(); draw(); });
+  }
+}
+
+const aiTokenWord=()=>{
+  const m=aiMeter, tot=m.cin+m.cout+m.ccache;
+  return tot<1000?tot+' tokens':(tot/1000).toFixed(tot<10000?1:0)+'k tokens';
+};
+function aiMeterWord(){
+  const m=aiMeter;
+  if(!m.calls) return 'Nothing spent yet this month.';
+  return plural(m.notes,'note','notes')+' read in '+plural(m.calls,'request','requests')+' this month · '+
+    aiTokenWord()+' · about '+aiMoney(aiCost(m))+(m.ccache?' (the brief was cached '+Math.round(100*m.ccache/Math.max(1,m.cin+m.ccache))+'% of the time)':'');
+}
+function aiDialWord(){ const d=DIALS.find(x=>x[0]===aiDial)||DIALS[0]; return d[1]; }
+function drawDial(){                       /* the three rows: only when the sheet opens, so a tap is never redrawn under his finger */
+  if(!$('ai-dial')) return;
+  $('ai-dial').innerHTML=DIALS.map(([id,name,note])=>
+    '<label class="dialrow'+(aiDial===id?' on':'')+'"><input type="radio" name="aidial" value="'+id+'"'+(aiDial===id?' checked':'')+'>'+
+    '<span><b>'+esc(name)+'</b><small>'+esc(note)+'</small></span></label>').join('');
+}
+function drawAIBits(){                     /* the parts that go stale as notes come and go */
+  if(!$('ai-meter')) return;
+  const n=unsortedPool().length;
+  $('ai-meter').textContent=(n?plural(n,'note','notes')+' unsorted · ':'Nothing unsorted · ')+aiMeterWord();
+  if(!$('ai-sort').classList.contains('busy')) $('ai-sort').textContent=aiBusy?'Reading your notes…':'Sort the unsorted with AI';
+  $('ai-dial').querySelectorAll('.dialrow').forEach(r=>r.classList.toggle('on',r.querySelector('input').value===aiDial));
+}
+function setDial(v){
+  if(!DIALS.some(x=>x[0]===v)) return;
+  aiDial=v; try{ localStorage.setItem(AIDIAL_KEY,v); }catch(e){}
+  log('ai-dial',v); aiPaint();
+}
+
+/* Everything the AI is waiting on him for, in the same list as Claude's suggestions. */
+const aiPending=()=>aiProps.filter(i=>i&&i.id&&i.kind&&!data.decided[i.id]);
+
+async function aiOne(id){
+  const n=noteById(id); if(!n) return;
+  if(!aiKey){ flash('The AI needs a key. Settings → AI.'); return; }
+  closeSheets();
+  flash('Asking the AI about this note…');
+  try{
+    const r=await aiRun([n],'one note');
+    if(r.asked) openProps(); else flash(aiLast||'Nothing to change.');
+  }catch(e){ flash('The AI couldn’t answer: '+aiFriendly(e)); log('ERROR','ai one note: '+(e&&e.message)); }
+}
+function aiNo(it){
+  const n=noteById(it.note); if(!n) return;
+  if(it.type){
+    const t=liveTypes().find(x=>lc(x.name)===lc(it.type)), w=firstWord(n.text);
+    if(t&&w.length>=3){ const said=noRule(), k=w+'|'+t.id;
+      if(!said.includes(k)){ said.push(k); try{ localStorage.setItem(NORULE_KEY,JSON.stringify(said.slice(-60))); }catch(e){} } }
+  }
+  log('ai','no to '+it.kind+' · '+clip(n.text,40));
+}
+const aiFriendly=e=>/Failed to fetch|NetworkError|Load failed/i.test(e&&e.message||'')?'no connection':(e&&e.message||'something went wrong');
+
 /* ---- shape: every saved or synced copy goes through here ---- */
 const HEX=/^#[0-9a-fA-F]{6}$/;
 const arr=v=>Array.isArray(v)?v.filter(x=>x!=null):(v&&typeof v==='object'?Object.keys(v).map(k=>v[k]).filter(x=>x!=null):[]);
@@ -2880,10 +3189,11 @@ function normalize(d){
   if(d.gone&&typeof d.gone==='object') Object.keys(d.gone).forEach(k=>{ const t=+d.gone[k]; if(t) gone[k]=t; });
   return {
     notes:arr(d.notes).filter(n=>n&&n.id).map(n=>({id:String(n.id),text:n.text==null?'':String(n.text),
-      type:n.type?String(n.type):'',typeBy:(n.typeBy==='rule'||n.typeBy==='hand')?n.typeBy:'',rule:n.rule?String(n.rule):'',
+      type:n.type?String(n.type):'',typeBy:(n.typeBy==='rule'||n.typeBy==='hand'||n.typeBy==='ai')?n.typeBy:'',rule:n.rule?String(n.rule):'',
       labels:arr(n.labels).map(String),pinned:!!n.pinned,archived:!!n.archived,trashed:!!n.trashed,
       ask:!!n.ask,askWhy:n.askWhy==null?'':String(n.askWhy).slice(0,200),
       was:n.was==null?'':String(n.was),chg:arr(n.chg).map(String),chgCut:n.chgCut==null?'':String(n.chgCut),
+      aiwhy:n.aiwhy==null?'':String(n.aiwhy).slice(0,200),from:n.from?String(n.from):'',
       created:+n.created||0,updated:+n.updated||0,src:n.src==='voice'?'voice':'typed'})),
     types:arr(d.types).filter(t=>t&&t.id).map(t=>({id:String(t.id),name:String(t.name||'Type'),
       color:HEX.test(t.color)?t.color:COLORS[5],pos:+t.pos||0,del:!!t.del,u:+t.u||0,
@@ -2892,7 +3202,7 @@ function normalize(d){
       cond:Object.prototype.hasOwnProperty.call(CONDS,r.cond)?r.cond:'starts',words:arr(r.words).map(String).filter(Boolean),
       type:r.type?String(r.type):'',label:r.label?String(r.label):'',pin:!!r.pin,on:r.on!==false,
       rw:arr(r.rw).map(String).filter(x=>CHANGES.some(c=>c.id===x)),
-      pos:+r.pos||0,del:!!r.del,u:+r.u||0})),
+      pos:+r.pos||0,del:!!r.del,u:+r.u||0,born:r.born==='ai'?'ai':'',bad:+r.bad||0})),
     labels:arr(d.labels).filter(l=>l&&l.id).map(l=>({id:String(l.id),name:String(l.name||'Label'),del:!!l.del,u:+l.u||0})),
     originals:arr(d.originals).filter(o=>o&&o.id).map(o=>({id:String(o.id),text:o.text==null?'':String(o.text),labels:arr(o.labels).map(String),
       created:+o.created||0,at:+o.at||0,ok:!!o.ok,skip:arr(o.skip).map(String),del:!!o.del,u:+o.u||0})),
@@ -3163,7 +3473,7 @@ function drawSetTop(){
     box.querySelector('.stack').appendChild(b);
   });
 }
-function openSettings(){ drawLinks(); drawPrefs(); ghPaint(); aiPaint(); paintPass(); wipeDisarm(); drawSetTop();
+function openSettings(){ drawLinks(); drawPrefs(); ghPaint(); aiMeterLoad(); drawDial(); aiPaint(); paintPass(); wipeDisarm(); drawSetTop();
   document.querySelectorAll('#sheet-set details.grp').forEach(d=>{ d.open=false; }); show('sheet-set'); $('sheet-set').scrollTop=0; }
 $('gear').addEventListener('click',openSettings);
 document.querySelectorAll('.notebar details.grp').forEach(d=>d.addEventListener('toggle',()=>{ if(d.open) document.querySelectorAll('.notebar details.grp').forEach(o=>{ if(o!==d) o.open=false; }); }));

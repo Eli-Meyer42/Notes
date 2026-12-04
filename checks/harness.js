@@ -92,6 +92,16 @@ async function newDevice(browser,opt){
     const isApp=r.request().url().includes('firebase-app-compat');
     r.fulfill({contentType:'text/javascript',body:(opt.cloud&&isApp)?FIREBASE_MOCK:'/* sdk not loaded */'});
   });
+  // Anthropic stand-in: tests put answers in dev.ai.reply (a string, or a function of the request body).
+  const ai={calls:[],reply:null,status:200,fail:null,usage:{input_tokens:900,output_tokens:60,cache_creation_input_tokens:0,cache_read_input_tokens:0}};
+  await ctx.route('https://api.anthropic.com/**',async r=>{
+    let body=null; try{ body=JSON.parse(r.request().postData()||'null'); }catch(e){}
+    ai.calls.push({url:r.request().url(),headers:r.request().headers(),body:body});
+    if(ai.fail){ await r.fulfill({status:ai.fail.status||500,contentType:'application/json',body:JSON.stringify({error:{message:ai.fail.message||'nope'}})}); return; }
+    const text=typeof ai.reply==='function'?ai.reply(body,ai.calls.length):(ai.reply==null?'ready':String(ai.reply));
+    await r.fulfill({status:ai.status,contentType:'application/json',
+      body:JSON.stringify({content:[{type:'text',text:text}],usage:ai.usage})});
+  });
   if(opt.speech) await ctx.addInitScript(SPEECH_MOCK);
   if(opt.noSpeech) await ctx.addInitScript('try{ delete window.SpeechRecognition; delete window.webkitSpeechRecognition; }catch(e){} Object.defineProperty(window,"SpeechRecognition",{value:undefined,configurable:true}); Object.defineProperty(window,"webkitSpeechRecognition",{value:undefined,configurable:true});');
   if(opt.denied) await ctx.addInitScript('window.__denied=true;');
@@ -105,7 +115,7 @@ async function newDevice(browser,opt){
   }
   page.on('pageerror',e=>errors.push('pageerror: '+e.message));
   page.on('console',m=>{ if(m.type()==='error') errors.push('console: '+m.text()); });
-  return {ctx,page,errors};
+  return {ctx,page,errors,ai};
 }
 
 // tiny assertion kit
